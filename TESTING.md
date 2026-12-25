@@ -512,6 +512,11 @@ with a `seed` input) and is **never a merge gate**: `e2e:synthetic` is deliberat
 step list; do not "complete" that list with it. It lives in its own `synthetic` Playwright project, which
 `npm run e2e` never selects, so the gate and CI leave it out by structure; it carries no skip.
 
+**A walk installs, builds and audits nothing.** The deploy workflow packages the walker and its installed packages
+before any test runs, and `publish-walker` puts that package (`walker.tar.gz`) on the `walker` release once the deploy
+has succeeded. The scheduled run downloads it, so the walker always comes from the commit that is running and a
+package feed or advisory cannot fail a walk. A walker fix reaches the schedule when it deploys.
+
 There is no separate post-deploy smoke test: `GET /health` and basic reachability are subsumed by a walk
 that actually browses the app.
 
@@ -579,9 +584,9 @@ The GitHub Actions workflow (`.github/workflows/main_crgolden-librarian.yml`) ru
 7. `lint:utilities`, then SonarCloud analysis via `sonarqube-scan-action`, then a step that fails on any
    open Sonar issue
 8. On `main` only: `npm run build` (production configuration) → `npm prune --omit=dev` → deploy to the
-   App Service app
+   App Service app → publish the walker for the scheduled walk
 
-There is no post-deploy step. The scheduled synthetic walker (`synthetic.yml`) is what exercises the
+Nothing tests the app after a deploy. The scheduled synthetic walker (`synthetic.yml`) is what exercises the
 deployed app.
 
 ---
