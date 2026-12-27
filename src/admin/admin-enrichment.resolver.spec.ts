@@ -4,11 +4,11 @@ import { ActivatedRouteSnapshot } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { latestEnrichmentRunResolver, ResolvedEnrichmentRun } from './admin-enrichment.resolver';
 import { CuratorService } from '../curator/curator.service';
-import { EnrichmentRunStatusResponse, JobStatuses } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { EnrichmentRunStatusResponse, JOB_STATUSES } from '../curator/curator.models';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newId } from '@crgolden/modules/testing';
 
-const RUN = { run_id: newId(), status: JobStatuses.succeeded } as unknown as EnrichmentRunStatusResponse;
+const RUN = { run_id: newId(), status: JOB_STATUSES.succeeded } as unknown as EnrichmentRunStatusResponse;
 
 function run(curator: Partial<CuratorService>): Promise<ResolvedEnrichmentRun> {
   TestBed.resetTestingModule();
@@ -26,14 +26,14 @@ const fails = (status: number) => () => throwError(() => new HttpErrorResponse({
 
 describe('latestEnrichmentRunResolver', () => {
   it('resolves the latest run', async () => {
-    expect(await run({ getLatestEnrichmentRun: () => of(RUN) })).toEqual({ status: ResolvedStatuses.ok, run: RUN });
+    expect(await run({ getLatestEnrichmentRun: () => of(RUN) })).toEqual({ status: RESOLVED_STATUSES.ok, run: RUN });
   });
 
   it('reports none when no run has ever been queued, which is not an error', async () => {
-    expect(await run({ getLatestEnrichmentRun: fails(HttpStatusCode.NotFound) })).toEqual({ status: ResolvedStatuses.none });
+    expect(await run({ getLatestEnrichmentRun: fails(HttpStatusCode.NotFound) })).toEqual({ status: RESOLVED_STATUSES.none });
   });
 
   it('distinguishes a failed load from never having run', async () => {
-    expect(await run({ getLatestEnrichmentRun: fails(HttpStatusCode.InternalServerError) })).toEqual({ status: ResolvedStatuses.error });
+    expect(await run({ getLatestEnrichmentRun: fails(HttpStatusCode.InternalServerError) })).toEqual({ status: RESOLVED_STATUSES.error });
   });
 });

@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AppComponent } from './app.component';
 import { AuthService } from '../auth/auth.service';
-import { BffPaths, SID_QUERY_PARAMETER } from '../shared/bff-contract';
-import { PageTitles } from '../shared/page-title';
+import { BFF_PATHS, SID_QUERY_PARAMETER } from '../shared/bff-contract';
+import { PAGE_TITLES } from '../shared/page-title';
 import { ANONYMOUS_USER_LABEL, SIGNED_IN_ACCOUNT_LABEL } from './app.messages';
 import { SIGN_OUT_FALLBACK_HREF } from './nav/site-nav.component';
 import { newEmailAddress, newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
@@ -28,16 +28,16 @@ function configure(auth: Partial<AuthService>): void {
 
 describe('AppComponent', () => {
   it('shows a Sign in button and no user chip when anonymous', () => {
-    configure({ isAuthenticated: signal(false), loginUrl: BffPaths.login });
+    configure({ isAuthenticated: signal(false), loginUrl: BFF_PATHS.login });
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
     const signIn = compiled.querySelector('#nav-link-signin');
-    expect(signIn?.getAttribute('href')).toBe(BffPaths.login);
+    expect(signIn?.getAttribute('href')).toBe(BFF_PATHS.login);
     expect(compiled.querySelector('#user-chip')).toBeNull();
-    expect(compiled.textContent).not.toContain(PageTitles.account);
+    expect(compiled.textContent).not.toContain(PAGE_TITLES.account);
   });
 
   it('shows the user chip, Account, and Sign out when authenticated', () => {
@@ -46,7 +46,7 @@ describe('AppComponent', () => {
       email: signal(EMAIL),
       username: signal(null),
       picture: signal(PICTURE_URL),
-      logoutUrl: signal(`${BffPaths.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`),
+      logoutUrl: signal(`${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`),
     });
 
     const fixture = TestBed.createComponent(AppComponent);
@@ -58,9 +58,9 @@ describe('AppComponent', () => {
     const img = compiled.querySelector<HTMLImageElement>('#nav-avatar img');
     expect(img?.getAttribute('src')).toBe(PICTURE_URL);
     expect(img?.getAttribute('loading')).toBeNull();
-    expect(compiled.textContent).toContain(PageTitles.account);
+    expect(compiled.textContent).toContain(PAGE_TITLES.account);
     const signOut = compiled.querySelector('#nav-rail-signout');
-    expect(signOut?.getAttribute('href')).toBe(`${BffPaths.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`);
+    expect(signOut?.getAttribute('href')).toBe(`${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`);
   });
 
   it('serves the avatar from Identity when no picture claim is present, rather than an initial letter', () => {
@@ -77,7 +77,7 @@ describe('AppComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     const img = compiled.querySelector<HTMLImageElement>('#nav-avatar img');
-    expect(img?.getAttribute('src')).toBe(BffPaths.avatar(SIGNED_IN_SUB));
+    expect(img?.getAttribute('src')).toBe(BFF_PATHS.avatar(SIGNED_IN_SUB));
     expect(compiled.querySelector('.avatar-fallback')).toBeNull();
     expect(compiled.querySelector('#nav-rail-signout')?.getAttribute('href')).toBe(SIGN_OUT_FALLBACK_HREF);
   });

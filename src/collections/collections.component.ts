@@ -28,35 +28,35 @@ import {
   CollectionGameResponse,
   CollectionItemResponse,
   CollectionItemSortField,
-  CollectionItemSortFields,
+  COLLECTION_ITEM_SORT_FIELDS,
   CollectionItemsPageResponse,
   CollectionKind,
-  CollectionKinds,
+  COLLECTION_KINDS,
   CollectionPreviewResponse,
   CollectionRunResponse,
   CollectionSpecRequest,
-  CollectionVisibilities,
+  COLLECTION_VISIBILITIES,
   CollectionVisibility,
   CONSOLE_PLATFORM_OPTIONS,
   ConsolePlatform,
-  ConsolePlatforms,
+  CONSOLE_PLATFORMS,
   ConsoleResponse,
   DefinitionDetailResponse,
   DefinitionResponse,
   MeasuredSizeResponse,
   ProfileDefinitionResponse,
+  SIZE_SOURCES,
   SizeSource,
   SortDirection,
-  SortDirections,
+  SORT_DIRECTIONS,
   StorageDeviceResponse,
-  UNMEASURED_SIZE_SOURCE,
 } from '../curator/curator.models';
 import { BreadcrumbComponent, BreadcrumbItem } from '../app/shared/breadcrumb/breadcrumb.component';
-import { nullIfEmpty } from '../shared/control-value';
+import { nullIfEmpty, trimmedOrNull } from '../shared/control-value';
 import { LoadingOverlayComponent } from '../shared/loading-overlay/loading-overlay.component';
-import { CollectionsModes, installConsoleIdFor, ResolvedCollections, ResolvedInstalls } from './collections.resolver';
+import { metaLineOf } from '../shared/meta-line';
+import { COLLECTIONS_MODES, installConsoleIdFor, ResolvedCollections, ResolvedInstalls } from './collections.resolver';
 import {
-  DEFAULT_ITEM_SORT,
   ITEMS_PAGE_SIZE,
   itemsOffsetFrom,
   itemsPageFrom,
@@ -65,20 +65,39 @@ import {
   itemsSortDirFrom,
   itemsSortFrom,
 } from './collection-items.query';
-import { AppUrls, RouteDataKeys, RouteParams, sharedCollectionUrl } from '../app/app-paths';
+import { APP_URLS, ROUTE_DATA_KEYS, ROUTE_PARAMS, sharedCollectionUrl } from '../app/app-paths';
 import {
   CAPACITY_FILL_LABEL,
+  COLLECTIONS_FORBIDDEN_MESSAGE,
+  COLLECTION_DELETE_ERROR,
   COLLECTION_DETAIL_LOAD_ERROR,
   COLLECTION_NAME_REQUIRED_ERROR,
-  COLLECTIONS_FORBIDDEN_MESSAGE,
+  COLLECTION_PREVIEW_ERROR,
+  COLLECTION_RUN_ERROR,
+  COLLECTION_SAVE_ERROR,
+  COLLECTION_TITLES_LOAD_ERROR,
+  COLLECTION_TITLE_REMOVE_ERROR,
+  COLLECTION_UNFOLLOW_ERROR,
+  COLLECTION_UPDATE_ERROR,
   CONSOLE_REQUIRED_ERROR,
   FILTER_LIST_LABEL,
+  FOLLOWED_COLLECTIONS_LOAD_ERROR,
+  FOLLOW_STATE_UPDATE_ERROR,
+  INSTALL_STATE_UPDATE_ERROR,
+  ITEM_SORT_LABELS,
+  LINK_COPY_ERROR,
+  MEASURED_SIZES_LOAD_ERROR,
+  MEASURED_SIZE_REQUIRED_ERROR,
+  MEASURED_SIZE_SAVE_ERROR,
+  PROPOSAL_ADOPT_ERROR,
   SAVED_COLLECTIONS_LOAD_ERROR,
   USER_COLLECTIONS_LOAD_ERROR,
+  VISIBILITY_UPDATE_ERROR,
+  collectionNameTakenError,
 } from './collections.messages';
-import { PageTitles } from '../shared/page-title';
-import { ProviderNames } from '../shared/provider-names';
-import { AriaRoles } from '../shared/aria-roles';
+import { PAGE_TITLES } from '../shared/page-title';
+import { PROVIDER_NAMES } from '../shared/provider-names';
+import { ARIA_ROLES } from '../shared/aria-roles';
 import {
   CatalogMetaDirective,
   CatalogTitleDirective,
@@ -86,8 +105,31 @@ import {
   StampLabelDirective,
 } from '../shared/primitives/typography';
 import { statusCodeOf } from '../shared/http-status';
+import { KEEP_OTHER_QUERY_PARAMS } from '../shared/query-params-handling';
 
-type View = 'list' | 'create' | 'detail' | 'followed';
+const VIEWS = {
+  list: 'list',
+  create: 'create',
+  detail: 'detail',
+  followed: 'followed',
+} as const;
+
+type View = (typeof VIEWS)[keyof typeof VIEWS];
+
+const VIEWER_MODES: ReadonlySet<string> = new Set([COLLECTIONS_MODES.viewer, COLLECTIONS_MODES.viewerForbidden, COLLECTIONS_MODES.viewerError]);
+
+interface ItemSortOption {
+  id: string;
+  field: CollectionItemSortField;
+  label: string;
+}
+
+const ITEM_SORT_OPTIONS: readonly ItemSortOption[] = [
+  { id: 'rank', field: COLLECTION_ITEM_SORT_FIELDS.rank, label: ITEM_SORT_LABELS.rank },
+  { id: 'title', field: COLLECTION_ITEM_SORT_FIELDS.title, label: ITEM_SORT_LABELS.title },
+  { id: 'oc', field: COLLECTION_ITEM_SORT_FIELDS.ocScore, label: PROVIDER_NAMES.openCritic },
+  { id: 'psn', field: COLLECTION_ITEM_SORT_FIELDS.psnRating, label: ITEM_SORT_LABELS.psn },
+];
 
 export const RESULT_PAGE_SIZE = 50;
 
@@ -98,6 +140,12 @@ export const SIZE_SOURCE_LABELS: Record<SizeSource, string> = {
   capped_default: 'media ceiling',
   default: 'not measured',
 };
+
+export function sizeInGb(sizeGb: number): string {
+  return `${sizeGb} GB`;
+}
+
+const TEMPLATE_URL = './collections.component.html';
 
 @Component({
   selector: 'app-collections',
@@ -118,18 +166,18 @@ export const SIZE_SOURCE_LABELS: Record<SizeSource, string> = {
     SpineLabelDirective,
     StampLabelDirective,
   ],
-  templateUrl: './collections.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CollectionsComponent implements OnInit {
-  protected readonly ariaRoles = AriaRoles;
+  protected readonly ariaRoles = ARIA_ROLES;
 
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly forbiddenMessage = COLLECTIONS_FORBIDDEN_MESSAGE;
-  protected readonly collectionKinds = CollectionKinds;
-  protected readonly collectionVisibilities = CollectionVisibilities;
+  protected readonly collectionKinds = COLLECTION_KINDS;
+  protected readonly collectionVisibilities = COLLECTION_VISIBILITIES;
   protected readonly consolePlatformOptions = CONSOLE_PLATFORM_OPTIONS;
-  protected readonly sortDirections = SortDirections;
+  protected readonly sortDirections = SORT_DIRECTIONS;
   protected readonly capacityFillLabel = CAPACITY_FILL_LABEL;
   protected readonly filterListLabel = FILTER_LIST_LABEL;
 
@@ -154,7 +202,7 @@ export class CollectionsComponent implements OnInit {
       .subscribe((page) => {
         this.itemsLoading.set(false);
         if (page === null) {
-          this.itemsError.set('Unable to load this collection’s titles.');
+          this.itemsError.set(COLLECTION_TITLES_LOAD_ERROR);
           return;
         }
         this.items.set(page.items);
@@ -170,7 +218,7 @@ export class CollectionsComponent implements OnInit {
   protected readonly viewerFollowedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly viewerFollowPending = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly view = signal<View>('list');
+  protected readonly view = signal<View>(VIEWS.list);
 
   protected readonly definitions = signal<DefinitionResponse[]>([]);
   protected readonly definitionsError = signal<string | null>(null);
@@ -180,7 +228,7 @@ export class CollectionsComponent implements OnInit {
   protected readonly followedError = signal<string | null>(null);
   protected readonly unfollowingIds = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly kind = signal<CollectionKind>(CollectionKinds.filterList);
+  protected readonly kind = signal<CollectionKind>(COLLECTION_KINDS.filterList);
   protected readonly consoleId = signal<string | null>(null);
   protected readonly consoles = signal<ConsoleResponse[]>([]);
   protected readonly genreFilter = signal<string[]>([]);
@@ -203,8 +251,8 @@ export class CollectionsComponent implements OnInit {
     Math.min(this.previewOffset() + RESULT_PAGE_SIZE, this.previewPageableTotal()),
   );
   protected readonly sizeSourceLabels = SIZE_SOURCE_LABELS;
-  protected readonly name = signal('');
-  protected readonly description = signal('');
+  protected readonly name = signal<string | null>(null);
+  protected readonly description = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -212,7 +260,7 @@ export class CollectionsComponent implements OnInit {
   protected readonly detailError = signal<string | null>(null);
 
   protected readonly editingMeta = signal(false);
-  protected readonly editName = signal('');
+  protected readonly editName = signal<string | null>(null);
   protected readonly editDescription = signal<string | null>(null);
   protected readonly savingMeta = signal(false);
   protected readonly metaError = signal<string | null>(null);
@@ -228,19 +276,10 @@ export class CollectionsComponent implements OnInit {
   protected readonly itemsTotal = signal(0);
   protected readonly itemsLoading = signal(false);
   protected readonly itemSearch = signal<string | null>(null);
-  protected readonly itemSort = signal<CollectionItemSortField>(CollectionItemSortFields.rank);
-  protected readonly itemSortDir = signal<SortDirection>(SortDirections.asc);
+  protected readonly itemSort = signal<CollectionItemSortField>(COLLECTION_ITEM_SORT_FIELDS.rank);
+  protected readonly itemSortDir = signal<SortDirection>(SORT_DIRECTIONS.asc);
 
-  protected readonly itemSortOptions: readonly {
-    id: string;
-    field: CollectionItemSortField;
-    label: string;
-  }[] = [
-    { id: 'rank', field: CollectionItemSortFields.rank, label: 'Rank' },
-    { id: 'title', field: CollectionItemSortFields.title, label: 'Title' },
-    { id: 'oc', field: CollectionItemSortFields.ocScore, label: ProviderNames.openCritic },
-    { id: 'psn', field: CollectionItemSortFields.psnRating, label: 'PSN' },
-  ];
+  protected readonly itemSortOptions = ITEM_SORT_OPTIONS;
   protected readonly itemOffset = signal(0);
   protected readonly itemPage = signal(1);
   protected readonly itemsPageSize = ITEMS_PAGE_SIZE;
@@ -276,7 +315,7 @@ export class CollectionsComponent implements OnInit {
   protected readonly expandedSizeGameId = signal<string | null>(null);
   protected readonly measuredSizesByGame = signal<ReadonlyMap<string, MeasuredSizeResponse[]>>(new Map());
   protected readonly measuredSizesLoading = signal(false);
-  protected readonly measuredSizePlatform = signal<ConsolePlatform>(ConsolePlatforms.ps5);
+  protected readonly measuredSizePlatform = signal<ConsolePlatform>(CONSOLE_PLATFORMS.ps5);
   protected readonly measuredSizeValue = signal<number | null>(null);
   protected readonly measuredSizeSaving = signal(false);
   protected readonly measuredSizeError = signal<string | null>(null);
@@ -293,39 +332,39 @@ export class CollectionsComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.genreOptions.set((this.route.snapshot.data[RouteDataKeys.genres] as string[] | undefined) ?? []);
-    const resolved = this.route.snapshot.data[RouteDataKeys.collections] as ResolvedCollections;
+    this.genreOptions.set((this.route.snapshot.data[ROUTE_DATA_KEYS.genres] as string[] | undefined) ?? []);
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.collections] as ResolvedCollections;
 
-    if (resolved.mode.startsWith('viewer')) {
-      const sub = this.route.snapshot.paramMap.get(RouteParams.sub);
+    if (VIEWER_MODES.has(resolved.mode)) {
+      const sub = this.route.snapshot.paramMap.get(ROUTE_PARAMS.sub);
       this.viewerMode.set(true);
       if (sub !== null) {
-        this.breadcrumbItems.set([{ label: PageTitles.profile, link: [AppUrls.users, sub] }, { label: PageTitles.collections }]);
+        this.breadcrumbItems.set([{ label: PAGE_TITLES.profile, link: [APP_URLS.users, sub] }, { label: PAGE_TITLES.collections }]);
       }
     }
 
     switch (resolved.mode) {
-      case CollectionsModes.viewer:
+      case COLLECTIONS_MODES.viewer:
         this.viewerDefinitions.set(resolved.definitions);
         this.viewerFollowedIds.set(new Set(resolved.followedIds));
         return;
-      case CollectionsModes.viewerForbidden:
+      case COLLECTIONS_MODES.viewerForbidden:
         this.viewerForbidden.set(true);
         return;
-      case CollectionsModes.viewerError:
+      case COLLECTIONS_MODES.viewerError:
         this.viewerDefinitionsError.set(USER_COLLECTIONS_LOAD_ERROR);
         return;
-      case CollectionsModes.list:
+      case COLLECTIONS_MODES.list:
         this.consoles.set(resolved.consoles);
         this.definitions.set(resolved.definitions);
         return;
-      case CollectionsModes.listError:
+      case COLLECTIONS_MODES.listError:
         this.consoles.set(resolved.consoles);
         this.definitionsError.set(SAVED_COLLECTIONS_LOAD_ERROR);
         return;
-      case CollectionsModes.detail: {
+      case COLLECTIONS_MODES.detail: {
         this.consoles.set(resolved.consoles);
-        this.view.set('detail');
+        this.view.set(VIEWS.detail);
         this.applyDefinition(resolved.definition);
         this.editName.set(resolved.definition.name);
         this.editDescription.set(resolved.definition.description);
@@ -333,9 +372,9 @@ export class CollectionsComponent implements OnInit {
         this.watchItemQueryParams(resolved.definition.definition_id);
         return;
       }
-      case CollectionsModes.detailError:
+      case COLLECTIONS_MODES.detailError:
         this.consoles.set(resolved.consoles);
-        this.view.set('detail');
+        this.view.set(VIEWS.detail);
         this.detailError.set(COLLECTION_DETAIL_LOAD_ERROR);
         return;
     }
@@ -362,13 +401,21 @@ export class CollectionsComponent implements OnInit {
   }
 
   protected kindLabel(kind: string): string {
-    if (kind === CollectionKinds.capacityFill) {
+    if (kind === COLLECTION_KINDS.capacityFill) {
       return CAPACITY_FILL_LABEL;
     }
-    if (kind === CollectionKinds.filterList) {
+    if (kind === COLLECTION_KINDS.filterList) {
       return FILTER_LIST_LABEL;
     }
     return kind;
+  }
+
+  protected metaLine(game: CollectionGameResponse | CollectionItemResponse): string | null {
+    return metaLineOf(game.franchise, game.aaa_tier);
+  }
+
+  protected sizedMetaLine(game: CollectionGameResponse): string | null {
+    return metaLineOf(game.franchise, game.aaa_tier, sizeInGb(game.size_gb));
   }
 
   protected consoleName(consoleId: string): string {
@@ -407,7 +454,7 @@ export class CollectionsComponent implements OnInit {
           next.delete(definitionId);
           return next;
         });
-        this.viewerDefinitionsError.set('Unable to update follow state.');
+        this.viewerDefinitionsError.set(FOLLOW_STATE_UPDATE_ERROR);
       },
     });
   }
@@ -428,7 +475,7 @@ export class CollectionsComponent implements OnInit {
   }
 
   protected showCreate(): void {
-    this.kind.set(CollectionKinds.filterList);
+    this.kind.set(COLLECTION_KINDS.filterList);
     this.consoleId.set(null);
     this.genreFilter.set([]);
     this.minScore.set(null);
@@ -437,14 +484,14 @@ export class CollectionsComponent implements OnInit {
     this.minPercentCompleted.set(null);
     this.createError.set(null);
     this.previewResult.set(null);
-    this.name.set('');
-    this.description.set('');
+    this.name.set(null);
+    this.description.set(null);
     this.saveError.set(null);
-    this.view.set('create');
+    this.view.set(VIEWS.create);
   }
 
   protected showFollowed(): void {
-    this.view.set('followed');
+    this.view.set(VIEWS.followed);
     this.loadFollowed();
   }
 
@@ -457,7 +504,7 @@ export class CollectionsComponent implements OnInit {
         this.loadingFollowed.set(false);
       },
       error: () => {
-        this.followedError.set('Unable to load the collections you follow.');
+        this.followedError.set(FOLLOWED_COLLECTIONS_LOAD_ERROR);
         this.loadingFollowed.set(false);
       },
     });
@@ -480,7 +527,7 @@ export class CollectionsComponent implements OnInit {
           next.delete(definitionId);
           return next;
         });
-        this.followedError.set('Unable to unfollow that collection.');
+        this.followedError.set(COLLECTION_UNFOLLOW_ERROR);
       },
     });
   }
@@ -490,14 +537,14 @@ export class CollectionsComponent implements OnInit {
   }
 
   private buildSpec(): CollectionSpecRequest | null {
-    if (this.kind() === CollectionKinds.capacityFill && this.consoleId() === null) {
+    if (this.kind() === COLLECTION_KINDS.capacityFill && this.consoleId() === null) {
       this.createError.set(CONSOLE_REQUIRED_ERROR);
       return null;
     }
 
     return {
       kind: this.kind(),
-      console_id: this.kind() === CollectionKinds.capacityFill ? this.consoleId() : null,
+      console_id: this.kind() === COLLECTION_KINDS.capacityFill ? this.consoleId() : null,
       genre_filter: this.genreFilter(),
       min_score: this.minScore(),
       aaa_tier_filter: this.aaaTierFilter(),
@@ -536,14 +583,14 @@ export class CollectionsComponent implements OnInit {
       error: () => {
         this.previewing.set(false);
         this.previewResult.set(null);
-        this.createError.set('Unable to generate a preview for this spec.');
+        this.createError.set(COLLECTION_PREVIEW_ERROR);
       },
     });
   }
 
   protected saveDefinition(): void {
-    const trimmedName = this.name().trim();
-    if (!trimmedName) {
+    const trimmedName = trimmedOrNull(this.name());
+    if (trimmedName === null) {
       this.saveError.set(COLLECTION_NAME_REQUIRED_ERROR);
       return;
     }
@@ -558,17 +605,17 @@ export class CollectionsComponent implements OnInit {
     this.saving.set(true);
     this.saveError.set(null);
     this.curator
-      .saveDefinition({ ...spec, name: trimmedName, description: this.description().trim() || null, game_ids: gameIds })
+      .saveDefinition({ ...spec, name: trimmedName, description: trimmedOrNull(this.description()), game_ids: gameIds })
       .subscribe({
         next: () => {
           this.saving.set(false);
-          this.view.set('list');
+          this.view.set(VIEWS.list);
           this.loadDefinitions();
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
           this.saveError.set(
-            statusCodeOf(err) === HttpStatusCode.Conflict ? `You already have a collection named "${trimmedName}".` : 'Unable to save this collection.',
+            statusCodeOf(err) === HttpStatusCode.Conflict ? collectionNameTakenError(trimmedName) : COLLECTION_SAVE_ERROR,
           );
         },
       });
@@ -611,10 +658,10 @@ export class CollectionsComponent implements OnInit {
   }
 
   protected itemSortParams(field: CollectionItemSortField): Params {
-    const sortDir = this.itemSort() === field && this.itemSortDir() === SortDirections.asc ? SortDirections.desc : SortDirections.asc;
+    const sortDir = this.itemSort() === field && this.itemSortDir() === SORT_DIRECTIONS.asc ? SORT_DIRECTIONS.desc : SORT_DIRECTIONS.asc;
     return {
-      itemSort: field === DEFAULT_ITEM_SORT ? null : field,
-      itemSortDir: sortDir === SortDirections.asc ? null : sortDir,
+      itemSort: field === COLLECTION_ITEM_SORT_FIELDS.rank ? null : field,
+      itemSortDir: sortDir === SORT_DIRECTIONS.asc ? null : sortDir,
       itemPage: null,
     };
   }
@@ -627,7 +674,7 @@ export class CollectionsComponent implements OnInit {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { ...queryParams, itemPage: null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
       replaceUrl,
     });
   }
@@ -675,16 +722,15 @@ export class CollectionsComponent implements OnInit {
     if (!definition) {
       return;
     }
-    const trimmedName = this.editName().trim();
-    if (!trimmedName) {
+    const trimmedName = trimmedOrNull(this.editName());
+    if (trimmedName === null) {
       this.metaError.set(COLLECTION_NAME_REQUIRED_ERROR);
       return;
     }
 
     this.savingMeta.set(true);
     this.metaError.set(null);
-    const trimmedDescription = this.editDescription()?.trim();
-    const description = trimmedDescription === undefined || trimmedDescription.length === 0 ? null : trimmedDescription;
+    const description = trimmedOrNull(this.editDescription());
     this.curator
       .updateDefinition(definition.definition_id, { name: trimmedName, description })
       .subscribe({
@@ -696,7 +742,7 @@ export class CollectionsComponent implements OnInit {
         error: (err: HttpErrorResponse) => {
           this.savingMeta.set(false);
           this.metaError.set(
-            statusCodeOf(err) === HttpStatusCode.Conflict ? `You already have a collection named "${trimmedName}".` : 'Unable to update this collection.',
+            statusCodeOf(err) === HttpStatusCode.Conflict ? collectionNameTakenError(trimmedName) : COLLECTION_UPDATE_ERROR,
           );
         },
       });
@@ -724,7 +770,7 @@ export class CollectionsComponent implements OnInit {
           next.delete(gameId);
           return next;
         });
-        this.itemsError.set('Unable to remove that title.');
+        this.itemsError.set(COLLECTION_TITLE_REMOVE_ERROR);
       },
     });
   }
@@ -746,14 +792,14 @@ export class CollectionsComponent implements OnInit {
       },
       error: () => {
         this.visibilitySaving.set(false);
-        this.visibilityError.set('Unable to update visibility.');
+        this.visibilityError.set(VISIBILITY_UPDATE_ERROR);
       },
     });
   }
 
   protected copyShareLink(): void {
     const definition = this.selectedDefinition();
-    if (!definition?.share_slug || definition.visibility === CollectionVisibilities.private || !this.isBrowser) {
+    if (!definition?.share_slug || definition.visibility === COLLECTION_VISIBILITIES.private || !this.isBrowser) {
       return;
     }
     const url = this.shareUrlFor(definition.share_slug);
@@ -762,7 +808,7 @@ export class CollectionsComponent implements OnInit {
     }
     navigator.clipboard.writeText(url).then(
       () => this.shareLinkCopied.set(true),
-      () => this.visibilityError.set('Unable to copy the link — copy it manually.'),
+      () => this.visibilityError.set(LINK_COPY_ERROR),
     );
   }
 
@@ -785,11 +831,11 @@ export class CollectionsComponent implements OnInit {
       next: () => {
         this.deleting.set(false);
         this.confirmingDelete.set(false);
-        void this.router.navigate([AppUrls.collections]);
+        void this.router.navigate([APP_URLS.collections]);
       },
       error: () => {
         this.deleting.set(false);
-        this.deleteError.set('Unable to delete this collection.');
+        this.deleteError.set(COLLECTION_DELETE_ERROR);
       },
     });
   }
@@ -816,7 +862,7 @@ export class CollectionsComponent implements OnInit {
         },
         error: () => {
           this.running.set(false);
-          this.runError.set('Unable to run this collection.');
+          this.runError.set(COLLECTION_RUN_ERROR);
         },
       });
   }
@@ -839,7 +885,7 @@ export class CollectionsComponent implements OnInit {
         },
         error: () => {
           this.adopting.set(false);
-          this.adoptError.set('Unable to adopt this proposal.');
+          this.adoptError.set(PROPOSAL_ADOPT_ERROR);
         },
       });
   }
@@ -887,7 +933,7 @@ export class CollectionsComponent implements OnInit {
         const message =
           statusCodeOf(response) === HttpStatusCode.NotFound
             ? `Console '${consoleId}' not found — install state can only be set for a console Curator already knows about.`
-            : 'Unable to update install state.';
+            : INSTALL_STATE_UPDATE_ERROR;
         const next = new Map(this.installErrors());
         next.set(gameId, message);
         this.installErrors.set(next);
@@ -942,7 +988,7 @@ export class CollectionsComponent implements OnInit {
         const message =
           statusCodeOf(response) === HttpStatusCode.NotFound
             ? `Storage device '${deviceId}' not found — install state can only be set for a device Curator already knows about.`
-            : 'Unable to update install state.';
+            : INSTALL_STATE_UPDATE_ERROR;
         const next = new Map(this.deviceInstallErrors());
         next.set(key, message);
         this.deviceInstallErrors.set(next);
@@ -955,7 +1001,7 @@ export class CollectionsComponent implements OnInit {
   }
 
   protected unmeasuredSizeCount(games: readonly CollectionGameResponse[]): number {
-    return games.filter((game) => game.size_source === UNMEASURED_SIZE_SOURCE).length;
+    return games.filter((game) => game.size_source === SIZE_SOURCES.default).length;
   }
 
   protected toggleMeasuredSizePanel(gameId: string): void {
@@ -965,7 +1011,7 @@ export class CollectionsComponent implements OnInit {
     }
 
     this.expandedSizeGameId.set(gameId);
-    this.measuredSizePlatform.set(ConsolePlatforms.ps5);
+    this.measuredSizePlatform.set(CONSOLE_PLATFORMS.ps5);
     this.measuredSizeValue.set(null);
     this.measuredSizeError.set(null);
 
@@ -980,7 +1026,7 @@ export class CollectionsComponent implements OnInit {
       },
       error: () => {
         this.measuredSizesLoading.set(false);
-        this.measuredSizeError.set('Unable to load measured sizes for this game.');
+        this.measuredSizeError.set(MEASURED_SIZES_LOAD_ERROR);
       },
     });
   }
@@ -988,7 +1034,7 @@ export class CollectionsComponent implements OnInit {
   protected submitMeasuredSize(gameId: string): void {
     const sizeGb = this.measuredSizeValue();
     if (sizeGb === null || sizeGb <= 0) {
-      this.measuredSizeError.set('Enter a size in GB greater than 0.');
+      this.measuredSizeError.set(MEASURED_SIZE_REQUIRED_ERROR);
       return;
     }
 
@@ -1008,7 +1054,7 @@ export class CollectionsComponent implements OnInit {
       },
       error: () => {
         this.measuredSizeSaving.set(false);
-        this.measuredSizeError.set('Unable to save this measured size.');
+        this.measuredSizeError.set(MEASURED_SIZE_SAVE_ERROR);
       },
     });
   }

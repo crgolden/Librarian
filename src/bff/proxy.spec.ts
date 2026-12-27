@@ -6,17 +6,21 @@ vi.mock('openid-client', () => ({
 }));
 
 import { refreshTokenGrant } from 'openid-client';
-import { ProxyLogMessages, createCuratorProxy, csrfForMutating } from './proxy';
+import { OUTSIDE_UPSTREAM_ERROR, PROXY_LOG_MESSAGES, createCuratorProxy, csrfForMutating } from './proxy';
 import { SESSION_COOKIE_NAME } from './session';
-import { environment } from '../environments/environment';
-import { HttpHeaderNames } from '../testing/http-header-constants';
-import { newCount, newHttpsAddress, newId, newText, randomIntBetween } from '@crgolden/modules/testing';
-import { BffSettingKeys, InvalidSettingError } from './settings';
-import { CuratorApi } from '../curator/curator-api';
+import { ENVIRONMENT } from '../environments/environment';
+import { HTTP_HEADER_NAMES } from '../testing/http-header-constants';
+import { newCount, newHttpsAddress, newId, newPositiveBelow, newText } from '@crgolden/modules/testing';
+import { BFF_SETTING_KEYS, InvalidSettingError } from './settings';
+import { UPSTREAM_ESCAPES } from '../testing/url-constants';
+import { CURATOR_API, CURATOR_API_PREFIX } from '../curator/curator-api';
 import { COOKIE_HEADER, CSRF_HEADER, CSRF_HEADER_VALUE, MISSING_CSRF_ERROR } from '../shared/bff-contract';
-import { AUTHORIZATION_HEADER, BEARER_SCHEME, HopByHopHeaders, WWW_AUTHENTICATE_HEADER, bearerAuthorization } from './http-headers';
-import { ContentTypes } from '../shared/content-types';
-import { HttpMethods } from './http-headers';
+import { AUTHORIZATION_HEADER, BEARER_SCHEME, HOP_BY_HOP_HEADERS, HTTP_METHODS, WWW_AUTHENTICATE_HEADER, bearerAuthorization } from './http-headers';
+import { CONTENT_TYPES } from '../shared/content-types';
+
+const EMPTY_BODY_BYTES = 0;
+
+const FIRST_CALL = 0;
 
 const ISSUER = newHttpsAddress();
 const CURATOR_ADDRESS = newHttpsAddress();
@@ -41,11 +45,11 @@ function makeReq(overrides: {
   originalUrl?: string;
   body?: Buffer;
 } = {}): Request {
-  const method = overrides.method ?? HttpMethods.get;
-  const hasBody = !([HttpMethods.get, HttpMethods.head] as string[]).includes(method);
+  const method = overrides.method ?? HTTP_METHODS.get;
+  const hasBody = !([HTTP_METHODS.get, HTTP_METHODS.head] as string[]).includes(method);
   const bodyChunk = overrides.body ?? (hasBody ? Buffer.from(JSON.stringify({})) : undefined);
 
-  const originalUrl = overrides.originalUrl ?? CuratorApi.me;
+  const originalUrl = overrides.originalUrl ?? CURATOR_API.me;
   const url = originalUrl.replace(/^\/curator\/api/, '') || '/';
 
   const req: Record<string, unknown> = {
@@ -83,10 +87,10 @@ const mockNext = vi.fn() as unknown as NextFunction;
 function stubFetch(responses: { status: number; headers?: Headers; body?: ArrayBuffer }[]) {
   const mocks = responses.map(r => ({
     status: r.status,
-    headers: r.headers ?? new Headers({ [HttpHeaderNames.contentType]: ContentTypes.json }),
-    arrayBuffer: vi.fn().mockResolvedValue(r.body ?? new ArrayBuffer(0)),
+    headers: r.headers ?? new Headers({ [HTTP_HEADER_NAMES.contentType]: CONTENT_TYPES.json }),
+    arrayBuffer: vi.fn().mockResolvedValue(r.body ?? new ArrayBuffer(EMPTY_BODY_BYTES)),
   }));
-  let call = 0;
+  let call = FIRST_CALL;
   vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(mocks[call++])));
 }
 
@@ -94,7 +98,7 @@ describe('csrfForMutating', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('calls next for GET requests without checking X-CSRF', () => {
-    const req = makeReq({ method: HttpMethods.get });
+    const req = makeReq({ method: HTTP_METHODS.get });
     const res = makeRes();
     csrfForMutating(req, res as unknown as Response, mockNext);
     expect(mockNext).toHaveBeenCalledOnce();
@@ -102,7 +106,7 @@ describe('csrfForMutating', () => {
   });
 
   it('rejects POST requests missing the X-CSRF header with 403', () => {
-    const req = makeReq({ method: HttpMethods.post });
+    const req = makeReq({ method: HTTP_METHODS.post });
     const res = makeRes();
     csrfForMutating(req, res as unknown as Response, mockNext);
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.Forbidden);
@@ -111,7 +115,7 @@ describe('csrfForMutating', () => {
   });
 
   it('calls next for POST requests that include the X-CSRF header', () => {
-    const req = makeReq({ method: HttpMethods.post, headers: { [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE } });
+    const req = makeReq({ method: HTTP_METHODS.post, headers: { [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE } });
     const res = makeRes();
     csrfForMutating(req, res as unknown as Response, mockNext);
     expect(mockNext).toHaveBeenCalledOnce();
@@ -123,16 +127,16 @@ describe('curatorProxy', () => {
   const savedEnv: Record<string, string | undefined> = {};
 
   beforeEach(() => {
-    savedEnv[BffSettingKeys.CuratorApiAddress] = process.env[BffSettingKeys.CuratorApiAddress];
-    delete process.env[BffSettingKeys.CuratorApiAddress];
+    savedEnv[BFF_SETTING_KEYS.CuratorApiAddress] = process.env[BFF_SETTING_KEYS.CuratorApiAddress];
+    delete process.env[BFF_SETTING_KEYS.CuratorApiAddress];
     vi.clearAllMocks();
   });
 
   afterEach(() => {
-    if (savedEnv[BffSettingKeys.CuratorApiAddress] === undefined) {
-      delete process.env[BffSettingKeys.CuratorApiAddress];
+    if (savedEnv[BFF_SETTING_KEYS.CuratorApiAddress] === undefined) {
+      delete process.env[BFF_SETTING_KEYS.CuratorApiAddress];
     } else {
-      process.env[BffSettingKeys.CuratorApiAddress] = savedEnv[BffSettingKeys.CuratorApiAddress];
+      process.env[BFF_SETTING_KEYS.CuratorApiAddress] = savedEnv[BFF_SETTING_KEYS.CuratorApiAddress];
     }
     vi.unstubAllGlobals();
   });
@@ -142,13 +146,61 @@ describe('curatorProxy', () => {
     const res = makeRes();
 
     await expect(curatorProxy(req, res as unknown as Response, mockNext)).rejects.toThrow(
-      new InvalidSettingError(BffSettingKeys.CuratorApiAddress),
+      new InvalidSettingError(BFF_SETTING_KEYS.CuratorApiAddress),
     );
     expect(res.status).not.toHaveBeenCalled();
   });
 
+  async function expectRefusedWithoutACall(path: string) {
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
+    stubFetch([{ status: HttpStatusCode.Ok }]);
+    const req = makeReq({ originalUrl: `${CURATOR_API_PREFIX}/${path}`, session: { accessToken: newText() } });
+    const res = makeRes();
+
+    await curatorProxy(req, res as unknown as Response, mockNext);
+
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(HttpStatusCode.BadRequest);
+    expect(res.json).toHaveBeenCalledWith({ error: OUTSIDE_UPSTREAM_ERROR });
+    expect(logger.warn).toHaveBeenCalledWith(expect.anything(), PROXY_LOG_MESSAGES.outsideUpstream);
+  }
+
+  it('refuses the absolute address of another host without calling it', async () => {
+    await expectRefusedWithoutACall(newHttpsAddress());
+  });
+
+  it('refuses another scheme whose double slash was collapsed without calling the host', async () => {
+    await expectRefusedWithoutACall(`${UPSTREAM_ESCAPES.collapsedScheme}${new URL(newHttpsAddress()).host}`);
+  });
+
+  it('refuses a host written with backslashes without calling it', async () => {
+    await expectRefusedWithoutACall(`${UPSTREAM_ESCAPES.backslashHost}${new URL(newHttpsAddress()).host}`);
+  });
+
+  it('refuses a parent path of the upstream without calling it', async () => {
+    await expectRefusedWithoutACall(`${UPSTREAM_ESCAPES.parentPath}${newText()}`);
+  });
+
+  it('refuses a page written into the address itself instead of serving it', async () => {
+    await expectRefusedWithoutACall(`${UPSTREAM_ESCAPES.inlineContent}${newText()}`);
+  });
+
+  it('forwards an address carried in the query string to the upstream', async () => {
+    const upstream = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = upstream;
+    stubFetch([{ status: HttpStatusCode.Ok }]);
+    const query = new URLSearchParams({ [newText()]: newHttpsAddress() }).toString();
+    const req = makeReq({ originalUrl: `${CURATOR_API_PREFIX}/${newText()}?${query}` });
+
+    await curatorProxy(req, makeRes() as unknown as Response, mockNext);
+
+    const [target] = (vi.mocked(fetch) as ReturnType<typeof vi.fn>).mock.calls[0] as [URL];
+    expect(target.origin).toBe(new URL(upstream).origin);
+    expect(target.search).toBe(`?${query}`);
+  });
+
   it('fetches anonymously (no Authorization header) when session has no token', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
     const req = makeReq({ session: { accessToken: undefined } });
     const res = makeRes();
@@ -161,7 +213,7 @@ describe('curatorProxy', () => {
   });
 
   it('attaches Bearer token when session holds an access token', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
     const req = makeReq({ session: { accessToken: ACCESS_TOKEN } });
     const res = makeRes();
@@ -174,7 +226,7 @@ describe('curatorProxy', () => {
 
   it('proactively refreshes token when within the refresh window of expiry', async () => {
     const refreshedToken = newText();
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
 
     vi.mocked(refreshTokenGrant).mockResolvedValue({
@@ -187,7 +239,7 @@ describe('curatorProxy', () => {
       session: {
         accessToken: ACCESS_TOKEN,
         refreshToken: REFRESH_TOKEN,
-        tokenExpiresAt: Date.now() + randomIntBetween(1, environment.tokenRefreshWindowMs),
+        tokenExpiresAt: Date.now() + newPositiveBelow(ENVIRONMENT.tokenRefreshWindowMs),
         save: vi.fn((cb: (err: unknown) => void) => cb(null)),
       },
     });
@@ -203,7 +255,7 @@ describe('curatorProxy', () => {
   });
 
   it('retries with a refreshed token on a bearer-token 401 (WWW-Authenticate present)', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     const responses = [
       { status: HttpStatusCode.Unauthorized, headers: new Headers({ [WWW_AUTHENTICATE_HEADER]: BEARER_SCHEME }) },
       { status: HttpStatusCode.Ok },
@@ -232,7 +284,7 @@ describe('curatorProxy', () => {
   });
 
   it('forwards the 401 without retry when no refresh token is available', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Unauthorized, headers: new Headers({ [WWW_AUTHENTICATE_HEADER]: BEARER_SCHEME }) }]);
 
     const req = makeReq({
@@ -242,17 +294,17 @@ describe('curatorProxy', () => {
 
     await curatorProxy(req, res as unknown as Response, mockNext);
 
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.Unauthorized);
     expect(refreshTokenGrant).not.toHaveBeenCalled();
   });
 
   it('does not retry a domain-level 401 lacking WWW-Authenticate (e.g. /psn/link auth_failed)', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Unauthorized }]);
 
     const req = makeReq({
-      method: HttpMethods.post,
+      method: HTTP_METHODS.post,
       headers: { [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE },
       session: { accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN },
     });
@@ -260,7 +312,7 @@ describe('curatorProxy', () => {
 
     await curatorProxy(req, res as unknown as Response, mockNext);
 
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.Unauthorized);
     expect(refreshTokenGrant).not.toHaveBeenCalled();
   });
@@ -268,10 +320,10 @@ describe('curatorProxy', () => {
   it('forwards non-dropped response headers and strips hop-by-hop headers', async () => {
     const customHeader = `x-${newText()}`;
     const customValue = newText();
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     const responseHeaders = new Headers({
-      [HttpHeaderNames.contentType]: ContentTypes.json,
-      [HopByHopHeaders.connection]: newId(),
+      [HTTP_HEADER_NAMES.contentType]: CONTENT_TYPES.json,
+      [HOP_BY_HOP_HEADERS.connection]: newId(),
       [customHeader]: customValue,
     });
     stubFetch([{ status: HttpStatusCode.Ok, headers: responseHeaders }]);
@@ -281,17 +333,17 @@ describe('curatorProxy', () => {
 
     await curatorProxy(req, res as unknown as Response, mockNext);
 
-    expect(res.setHeader).toHaveBeenCalledWith(HttpHeaderNames.contentType, ContentTypes.json);
+    expect(res.setHeader).toHaveBeenCalledWith(HTTP_HEADER_NAMES.contentType, CONTENT_TYPES.json);
     expect(res.setHeader).toHaveBeenCalledWith(customHeader, customValue);
-    expect(res.setHeader).not.toHaveBeenCalledWith(HopByHopHeaders.connection, expect.anything());
+    expect(res.setHeader).not.toHaveBeenCalledWith(HOP_BY_HOP_HEADERS.connection, expect.anything());
   });
 
   it('strips Content-Encoding and Content-Length since fetch() already decompressed the body', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     const responseHeaders = new Headers({
-      [HttpHeaderNames.contentType]: ContentTypes.json,
-      [HopByHopHeaders.contentEncoding]: newId(),
-      [HopByHopHeaders.contentLength]: String(newCount()),
+      [HTTP_HEADER_NAMES.contentType]: CONTENT_TYPES.json,
+      [HOP_BY_HOP_HEADERS.contentEncoding]: newId(),
+      [HOP_BY_HOP_HEADERS.contentLength]: String(newCount()),
     });
     stubFetch([{ status: HttpStatusCode.Ok, headers: responseHeaders }]);
 
@@ -300,13 +352,13 @@ describe('curatorProxy', () => {
 
     await curatorProxy(req, res as unknown as Response, mockNext);
 
-    expect(res.setHeader).toHaveBeenCalledWith(HttpHeaderNames.contentType, ContentTypes.json);
-    expect(res.setHeader).not.toHaveBeenCalledWith(HopByHopHeaders.contentEncoding, expect.anything());
-    expect(res.setHeader).not.toHaveBeenCalledWith(HopByHopHeaders.contentLength, expect.anything());
+    expect(res.setHeader).toHaveBeenCalledWith(HTTP_HEADER_NAMES.contentType, CONTENT_TYPES.json);
+    expect(res.setHeader).not.toHaveBeenCalledWith(HOP_BY_HOP_HEADERS.contentEncoding, expect.anything());
+    expect(res.setHeader).not.toHaveBeenCalledWith(HOP_BY_HOP_HEADERS.contentLength, expect.anything());
   });
 
   it('removes stale Authorization from forwarded headers when no session token', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
 
     const req = makeReq({
@@ -322,11 +374,11 @@ describe('curatorProxy', () => {
   });
 
   it('never forwards the browser session cookie to Curator', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
 
     const req = makeReq({
-      headers: { [HttpHeaderNames.cookie]: `${SESSION_COOKIE_NAME}=${newText()}`, [HttpHeaderNames.accept]: ContentTypes.json },
+      headers: { [HTTP_HEADER_NAMES.cookie]: `${SESSION_COOKIE_NAME}=${newText()}`, [HTTP_HEADER_NAMES.accept]: CONTENT_TYPES.json },
       session: { accessToken: ACCESS_TOKEN },
     });
     const res = makeRes();
@@ -336,28 +388,28 @@ describe('curatorProxy', () => {
     const [, fetchOptions] = (vi.mocked(fetch) as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
     const forwarded = fetchOptions.headers as Record<string, string>;
     expect(forwarded[COOKIE_HEADER.toLowerCase()]).toBeUndefined();
-    expect(forwarded[HttpHeaderNames.accept]).toBe(ContentTypes.json);
+    expect(forwarded[HTTP_HEADER_NAMES.accept]).toBe(CONTENT_TYPES.json);
   });
 
   it('joins multi-value request headers into a comma-separated string', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Ok }]);
 
     const req = makeReq({
-      headers: { [HttpHeaderNames.accept]: [ContentTypes.json, ContentTypes.plainText] as unknown as string },
+      headers: { [HTTP_HEADER_NAMES.accept]: [CONTENT_TYPES.json, CONTENT_TYPES.plainText] as unknown as string },
     });
     const res = makeRes();
 
     await curatorProxy(req, res as unknown as Response, mockNext);
 
     const [, fetchOptions] = (vi.mocked(fetch) as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
-    expect((fetchOptions.headers as Record<string, string>)[HttpHeaderNames.accept]).toBe(
-      `${ContentTypes.json}, ${ContentTypes.plainText}`,
+    expect((fetchOptions.headers as Record<string, string>)[HTTP_HEADER_NAMES.accept]).toBe(
+      `${CONTENT_TYPES.json}, ${CONTENT_TYPES.plainText}`,
     );
   });
 
   it('forwards the 401 and warns when the token refresh during retry fails', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Unauthorized, headers: new Headers({ [WWW_AUTHENTICATE_HEADER]: BEARER_SCHEME }) }]);
     const refreshError = new Error(newText());
     vi.mocked(refreshTokenGrant).mockRejectedValueOnce(refreshError);
@@ -375,18 +427,18 @@ describe('curatorProxy', () => {
 
     expect(logger.warn).toHaveBeenCalledWith(
       { err: refreshError },
-      ProxyLogMessages.refreshOn401Failed,
+      PROXY_LOG_MESSAGES.refreshOn401Failed,
     );
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.Unauthorized);
   });
 
   it('buffers a POST body from string chunks and forwards it', async () => {
-    process.env[BffSettingKeys.CuratorApiAddress] = CURATOR_ADDRESS;
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = CURATOR_ADDRESS;
     stubFetch([{ status: HttpStatusCode.Created }]);
 
     const req = makeReq({
-      method: HttpMethods.post,
-      headers: { [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE, [HttpHeaderNames.contentType]: ContentTypes.json },
+      method: HTTP_METHODS.post,
+      headers: { [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE, [HTTP_HEADER_NAMES.contentType]: CONTENT_TYPES.json },
       session: { accessToken: ACCESS_TOKEN },
       body: undefined,
     });

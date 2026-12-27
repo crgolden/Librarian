@@ -12,11 +12,11 @@ import {
   IdentityResponse,
   PresenceResponse,
   PsnPreferencesResponse,
-  RefreshCadences,
+  REFRESH_CADENCES,
   RefreshScheduleResponse,
   TrophySummaryResponse,
 } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
+import { CURATOR_API } from '../curator/curator-api';
 import { newCount, newEmailAddress, newId, newText } from '@crgolden/modules/testing';
 
 const SUB = newId();
@@ -26,7 +26,7 @@ const LINKED: PsnStatus = { sub: SUB, email: EMAIL, linked: true, psn: null };
 const UNLINKED: PsnStatus = { sub: SUB, email: EMAIL, linked: false, psn: null };
 
 const ENRICHMENT_KEYS = { rawg_configured: true } as unknown as EnrichmentKeyStatusResponse;
-const SCHEDULE = { cadence: RefreshCadences.weekly, ps_plus_watch: false } as unknown as RefreshScheduleResponse;
+const SCHEDULE = { cadence: REFRESH_CADENCES.weekly, ps_plus_watch: false } as unknown as RefreshScheduleResponse;
 const TROPHY_SUMMARY = { level: newCount() } as unknown as TrophySummaryResponse;
 const IDENTITY = { online_id: newText() } as unknown as IdentityResponse;
 const PRESENCE = { availability: newText() } as unknown as PresenceResponse;
@@ -94,7 +94,7 @@ function start(curator: Partial<CuratorService>): { httpMock: HttpTestingControl
 function run(me: PsnStatus | null, curator: Partial<CuratorService>): Promise<ResolvedPsnStatus> {
   const { httpMock, resolved } = start(curator);
 
-  const request = httpMock.expectOne(CuratorApi.me);
+  const request = httpMock.expectOne(CURATOR_API.me);
   if (me === null) {
     request.flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
   } else {
@@ -123,7 +123,7 @@ describe('psnStatusResolver', () => {
     expect(getEnrichmentKeyStatus).toHaveBeenCalled();
     expect(getRefreshSchedule).toHaveBeenCalled();
     expect(getPsnPreferences).toHaveBeenCalled();
-    httpMock.expectOne(CuratorApi.me);
+    httpMock.expectOne(CURATOR_API.me);
   });
 
   it('spends no PSN category call on an account that is not linked', async () => {

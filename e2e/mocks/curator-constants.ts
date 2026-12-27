@@ -1,4 +1,4 @@
-export const AccountActions = {
+export const ACCOUNT_ACTIONS = {
   accountDeleted: 'account_deleted',
   linkRequested: 'link_requested',
   unlinked: 'unlinked',
@@ -10,7 +10,7 @@ export const AccountActions = {
   unfollowed: 'unfollowed',
 } as const;
 
-export const CuratorDetails = {
+export const CURATOR_DETAILS = {
   adminClaimRequired: 'curator.admin claim required.',
   apiKeyEmpty: 'api_key must not be empty.',
   cannotFollowOwnCollection: 'Cannot follow your own collection.',
@@ -50,7 +50,7 @@ export const CuratorDetails = {
   userNotFound: 'User not found.',
 } as const;
 
-export const CuratorPageLimits = {
+export const CURATOR_PAGE_LIMITS = {
   library: 20,
   catalog: 50,
   collectionPreview: 50,
@@ -58,28 +58,24 @@ export const CuratorPageLimits = {
   manualCandidates: 10,
 } as const;
 
-export const CuratorConsoleCapacityDefaultsGb = {
+export const CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB = {
   ps5: 825,
   ps4: 500,
   unlistedPlatform: 500,
 } as const;
 
-export const CuratorFallbacks = {
-  genre: 'Unclassified',
-} as const;
-
-export const CuratorCollectionKinds = {
+export const CURATOR_COLLECTION_KINDS = {
   manualList: 'manual_list',
 } as const;
 
-export const EnrichmentProviders = {
+export const ENRICHMENT_PROVIDERS = {
   rawg: 'rawg',
   opencritic: 'opencritic',
 } as const;
 
 export const PROFILE_LINK_HANDLE_PLACEHOLDER = '{handle}';
 
-export const ProfileLinkSites = {
+export const PROFILE_LINK_SITES = {
   psnProfiles: { site_key: 'psnprofiles', display_name: 'PSNProfiles', url_template: 'https://psnprofiles.com/{handle}' },
   trueTrophies: { site_key: 'truetrophies', display_name: 'TrueTrophies', url_template: 'https://www.truetrophies.com/gamer/{handle}' },
   exophase: { site_key: 'exophase', display_name: 'Exophase', url_template: 'https://www.exophase.com/psn/user/{handle}/' },

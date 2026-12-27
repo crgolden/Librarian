@@ -238,13 +238,11 @@
           @for (game of preview.included; track game.game_id) {
             <li crgCard class="p-6 flex flex-col gap-2 items-start">
               <span appCatalogTitle [attr.id]="'preview-included-title-' + $index" [attr.data-game-id]="game.game_id">{{ game.title }}</span>
-              <span appSpineLabel>{{ game.genre }}</span>
+              @if (game.genre) {
+                <span appSpineLabel [attr.id]="'preview-included-genre-' + $index">{{ game.genre }}</span>
+              }
               <span appCatalogMeta>
-                {{ game.franchise }}
-                @if (game.aaa_tier) {
-                  &middot; {{ game.aaa_tier }}
-                }
-                &middot; {{ game.size_gb }} GB
+                <span [attr.id]="'preview-included-meta-' + $index">{{ sizedMetaLine(game) }}</span>
                 <span
                   class="ml-2 inline-block font-mono text-label tracking-label text-text-muted uppercase data-[size-source=measured]:text-ok data-[size-source=download]:text-ok data-[size-source=estimated]:text-warn data-[size-source=capped_default]:text-warn"
                   [attr.id]="'preview-included-size-source-' + $index"
@@ -266,13 +264,12 @@
             @for (game of preview.excluded; track game.game_id) {
               <li crgCard class="p-6 flex flex-col gap-2 items-start opacity-60">
                 <span appCatalogTitle>{{ game.title }}</span>
-                <span appSpineLabel>{{ game.genre }}</span>
-                <span appCatalogMeta>
-                  {{ game.franchise }}
-                  @if (game.aaa_tier) {
-                    &middot; {{ game.aaa_tier }}
-                  }
-                </span>
+                @if (game.genre) {
+                  <span appSpineLabel [attr.id]="'preview-excluded-genre-' + $index">{{ game.genre }}</span>
+                }
+                @if (metaLine(game); as meta) {
+                  <span appCatalogMeta [attr.id]="'preview-excluded-meta-' + $index">{{ meta }}</span>
+                }
                 @if (game.percent_completed !== null) {
                   <span appCatalogMeta>{{ game.percent_completed }}% complete</span>
                 }
@@ -449,9 +446,11 @@
                 }
                 <span appCatalogTitle>{{ item.title }}</span>
                 @if (item.genre) {
-                  <span appSpineLabel>{{ item.genre }}</span>
+                  <span appSpineLabel [attr.id]="'collection-item-genre-' + $index">{{ item.genre }}</span>
                 }
-                <span appCatalogMeta>{{ item.franchise }} &middot; {{ item.aaa_tier }}</span>
+                @if (metaLine(item); as meta) {
+                  <span appCatalogMeta [attr.id]="'collection-item-meta-' + $index">{{ meta }}</span>
+                }
                 @if (!item.owner_has_access) {
                   <span class="text-meta text-text-muted" [attr.id]="'collection-item-inactive-' + $index">No longer in owner's library</span>
                 }
@@ -626,13 +625,11 @@
               @for (game of result.included; track game.game_id) {
                 <li crgCard class="p-6 flex flex-col gap-2 items-start">
                   <span appCatalogTitle>{{ game.title }}</span>
-                  <span appSpineLabel>{{ game.genre }}</span>
+                  @if (game.genre) {
+                    <span appSpineLabel [attr.id]="'run-included-genre-' + $index">{{ game.genre }}</span>
+                  }
                   <span appCatalogMeta>
-                    {{ game.franchise }}
-                    @if (game.aaa_tier) {
-                      &middot; {{ game.aaa_tier }}
-                    }
-                    &middot; {{ game.size_gb }} GB
+                    <span [attr.id]="'run-included-meta-' + $index">{{ sizedMetaLine(game) }}</span>
                     <span
                       class="ml-2 inline-block font-mono text-label tracking-label text-text-muted uppercase data-[size-source=measured]:text-ok data-[size-source=download]:text-ok data-[size-source=estimated]:text-warn data-[size-source=capped_default]:text-warn"
                       [attr.id]="'run-included-size-source-' + $index"
@@ -654,13 +651,12 @@
                 @for (game of result.excluded; track game.game_id) {
                   <li crgCard class="p-6 flex flex-col gap-2 items-start opacity-60">
                     <span appCatalogTitle>{{ game.title }}</span>
-                    <span appSpineLabel>{{ game.genre }}</span>
-                    <span appCatalogMeta>
-                      {{ game.franchise }}
-                      @if (game.aaa_tier) {
-                        &middot; {{ game.aaa_tier }}
-                      }
-                    </span>
+                    @if (game.genre) {
+                      <span appSpineLabel [attr.id]="'run-excluded-genre-' + $index">{{ game.genre }}</span>
+                    }
+                    @if (metaLine(game); as meta) {
+                      <span appCatalogMeta [attr.id]="'run-excluded-meta-' + $index">{{ meta }}</span>
+                    }
                     @if (game.percent_completed !== null) {
                       <span appCatalogMeta>{{ game.percent_completed }}% complete</span>
                     }

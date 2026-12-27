@@ -6,7 +6,7 @@ import { profileResolver, ResolvedProfile } from './profile.resolver';
 import { AuthService } from '../auth/auth.service';
 import { CuratorService } from '../curator/curator.service';
 import { PsnPreferencesResponse, PublicProfileResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newId, newText } from '@crgolden/modules/testing';
 
 const OTHER_SUB = newId();
@@ -54,7 +54,7 @@ describe('profileResolver', () => {
     );
 
     expect(asked).toEqual([OTHER_SUB]);
-    expect(result).toEqual({ status: ResolvedStatuses.ok, profile: PROFILE, viewerPreferences: VIEWER_PREFERENCES });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, profile: PROFILE, viewerPreferences: VIEWER_PREFERENCES });
   });
 
   it('falls back to the signed-in user when the route names nobody', async () => {
@@ -88,7 +88,7 @@ describe('profileResolver', () => {
     );
 
     expect(askedForPreferences).toBe(false);
-    expect(result).toEqual({ status: ResolvedStatuses.ok, profile: OWN_PROFILE, viewerPreferences: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, profile: OWN_PROFILE, viewerPreferences: null });
   });
 
   it("degrades the viewer's preferences to null rather than failing another user's profile", async () => {
@@ -101,7 +101,7 @@ describe('profileResolver', () => {
       SIGNED_IN_SUB,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, profile: PROFILE, viewerPreferences: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, profile: PROFILE, viewerPreferences: null });
   });
 
   it('reports no-user when nobody is named and nobody is signed in', async () => {
@@ -117,13 +117,13 @@ describe('profileResolver', () => {
       null,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.noUser });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.noUser });
     expect(called).toBe(false);
   });
 
   it('resolves to an error rather than throwing when the profile cannot be loaded', async () => {
     const result = await run({ getUserProfile: () => throwError(() => new Error(newText())) }, OTHER_SUB, null);
 
-    expect(result).toEqual({ status: ResolvedStatuses.error });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.error });
   });
 });

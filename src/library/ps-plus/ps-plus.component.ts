@@ -6,10 +6,10 @@ import { PsPlusRotationResponse, PsPlusTitleResponse } from '../../curator/curat
 import { BreadcrumbComponent, BreadcrumbItem } from '../../app/shared/breadcrumb/breadcrumb.component';
 import { storeProductUrl } from '../../catalog/store-links';
 import { ResolvedPsPlusRotation } from './ps-plus.resolver';
-import { AppUrls, RouteDataKeys } from '../../app/app-paths';
-import { PageTitles } from '../../shared/page-title';
-import { ResolvedStatuses } from '../../shared/resolved-status';
-import { PS_PLUS_ROTATION_LOAD_ERROR } from '../library.messages';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../../app/app-paths';
+import { PAGE_TITLES } from '../../shared/page-title';
+import { RESOLVED_STATUSES } from '../../shared/resolved-status';
+import { PS_PLUS_LISTS, PS_PLUS_ROTATION_LOAD_ERROR } from '../library.messages';
 import { CatalogMetaDirective, CatalogTitleDirective, SpineLabelDirective } from '../../shared/primitives/typography';
 
 export interface RotationList {
@@ -19,7 +19,9 @@ export interface RotationList {
   titles: PsPlusTitleResponse[];
 }
 
-const BREADCRUMB: BreadcrumbItem[] = [{ label: PageTitles.library, link: [AppUrls.library] }, { label: PageTitles.psPlus }];
+const BREADCRUMB: BreadcrumbItem[] = [{ label: PAGE_TITLES.library, link: [APP_URLS.library] }, { label: PAGE_TITLES.psPlus }];
+
+const TEMPLATE_URL = './ps-plus.component.html';
 
 @Component({
   selector: 'app-ps-plus',
@@ -33,11 +35,11 @@ const BREADCRUMB: BreadcrumbItem[] = [{ label: PageTitles.library, link: [AppUrl
     CatalogTitleDirective,
     SpineLabelDirective,
   ],
-  templateUrl: './ps-plus.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PsPlusComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
 
   private readonly route = inject(ActivatedRoute);
 
@@ -48,41 +50,21 @@ export class PsPlusComponent implements OnInit {
   protected readonly breadcrumbItems = BREADCRUMB;
 
   ngOnInit(): void {
-    const resolved = this.route.snapshot.data[RouteDataKeys.rotation] as ResolvedPsPlusRotation;
-    if (resolved.status === ResolvedStatuses.notLinked) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.rotation] as ResolvedPsPlusRotation;
+    if (resolved.status === RESOLVED_STATUSES.notLinked) {
       this.notLinked.set(true);
       return;
     }
-    if (resolved.status === ResolvedStatuses.error) {
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.error.set(PS_PLUS_ROTATION_LOAD_ERROR);
       return;
     }
     this.rotation.set(resolved.rotation);
     this.lists.set([
-      {
-        id: 'unclaimed',
-        heading: 'Not yet claimed',
-        empty: 'Every catalog title is already in your library.',
-        titles: resolved.rotation.unclaimed,
-      },
-      {
-        id: 'leaving',
-        heading: 'Leaving the catalog',
-        empty: 'Nothing you can claim has left since the last walk.',
-        titles: resolved.rotation.leaving,
-      },
-      {
-        id: 'added',
-        heading: 'Added since the last walk',
-        empty: 'Nothing new since the last walk.',
-        titles: resolved.rotation.added,
-      },
-      {
-        id: 'lapsed',
-        heading: 'Claimed, now inactive',
-        empty: 'None of your PlayStation Plus titles have lapsed.',
-        titles: resolved.rotation.lapsed,
-      },
+      { ...PS_PLUS_LISTS.unclaimed, titles: resolved.rotation.unclaimed },
+      { ...PS_PLUS_LISTS.leaving, titles: resolved.rotation.leaving },
+      { ...PS_PLUS_LISTS.added, titles: resolved.rotation.added },
+      { ...PS_PLUS_LISTS.lapsed, titles: resolved.rotation.lapsed },
     ]);
   }
 

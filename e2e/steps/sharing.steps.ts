@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { newText } from '@crgolden/modules/testing';
 import { newCatalogGame } from '../fixtures.js';
-import { AppUrls, sharedCollectionUrl } from '../../src/app/app-paths';
-import { CollectionVisibilities } from '../../src/curator/curator.models';
+import { APP_URLS, sharedCollectionUrl } from '../../src/app/app-paths';
+import { COLLECTION_VISIBILITIES } from '../../src/curator/curator.models';
 import { Given, Then, When } from './fixtures.js';
 
 const NO_ELEMENTS = 0;
@@ -24,7 +24,7 @@ Given('the catalog holds a game in a genre I choose', async ({ store, ctx }) => 
 });
 
 Given('I have saved a collection of that genre and shared it by link', async ({ page, ctx }) => {
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
   await page.locator('#collections-new').click();
   await page.locator('#genreFilter').selectOption({ label: ctx.chosenGenre });
   await expect(page.locator('#genreFilter option:checked')).toHaveAttribute('data-genre', ctx.chosenGenre);
@@ -36,7 +36,7 @@ Given('I have saved a collection of that genre and shared it by link', async ({ 
 
   const definitionId = await page.locator('#collection-name-0').getAttribute('data-definition-id');
   await page.locator('#collection-open-0').click();
-  await page.locator('#visibility').selectOption(CollectionVisibilities.unlisted);
+  await page.locator('#visibility').selectOption(COLLECTION_VISIBILITIES.unlisted);
   await expect(page.locator('#collection-share-url')).toHaveAttribute('data-share-slug', /\S/);
   const shareSlug = await page.locator('#collection-share-url').getAttribute('data-share-slug');
   if (shareSlug === null || definitionId === null) {
@@ -48,7 +48,7 @@ Given('I have saved a collection of that genre and shared it by link', async ({ 
 
 Given('another signed-in user follows my shared collection', async ({ secondAuthedPage, ctx }) => {
   await followTheSharedCollection(secondAuthedPage, ctx.sharePath);
-  await secondAuthedPage.goto(AppUrls.collections);
+  await secondAuthedPage.goto(APP_URLS.collections);
   await secondAuthedPage.locator('#collections-followed').click();
   await expect(secondAuthedPage.locator('#collection-followed-name-0')).toHaveAttribute(
     'data-definition-id',
@@ -69,7 +69,7 @@ When('they stop following it from their collections', async ({ secondAuthedPage 
 });
 
 When('I make the collection private', async ({ page }) => {
-  await page.locator('#visibility').selectOption(CollectionVisibilities.private);
+  await page.locator('#visibility').selectOption(COLLECTION_VISIBILITIES.private);
 });
 
 Then('the visitor sees my collection and its games', async ({ secondAnonymousPage, ctx }) => {
@@ -83,7 +83,7 @@ Then('the visitor is invited to sign in rather than to follow it', async ({ seco
 });
 
 Then('the collection is among the collections they follow', async ({ secondAuthedPage, ctx }) => {
-  await secondAuthedPage.goto(AppUrls.collections);
+  await secondAuthedPage.goto(APP_URLS.collections);
   await secondAuthedPage.locator('#collections-followed').click();
   await expect(secondAuthedPage.locator('#collection-followed-name-0')).toHaveAttribute(
     'data-definition-id',

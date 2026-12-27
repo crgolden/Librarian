@@ -2,58 +2,56 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:http2';
 import express, { type Express, type Request, type Response } from 'express';
-import { newDisplayName, newId, newText, newUtcInstant, randomIntBetween } from '@crgolden/modules/testing';
-import { CuratorQueryParams, CuratorRoutes } from '../../src/curator/curator-api';
+import { newDisplayName, newId, newPositiveBelow, newText, newUtcInstant } from '@crgolden/modules/testing';
+import { CURATOR_QUERY_PARAMS, CURATOR_ROUTES } from '../../src/curator/curator-api';
 import {
-  AaaTiers,
   ALL_CATALOG_KINDS,
   type AccountActionOutcome,
-  AccountActionOutcomes,
+  ACCOUNT_ACTION_OUTCOMES,
   type CatalogSortField,
-  CatalogSortFields,
-  CollectionKinds,
-  CollectionVisibilities,
+  CATALOG_SORT_FIELDS,
+  COLLECTION_KINDS,
+  COLLECTION_VISIBILITIES,
   type CollectionVisibility,
   type ConsoleDeviceLinkState,
-  ConsoleDeviceLinkStates,
+  CONSOLE_DEVICE_LINK_STATES,
   CONSOLE_PLATFORM_OPTIONS,
-  ConsolePlatforms,
+  CONSOLE_PLATFORMS,
   type ContentKind,
-  ContentKinds,
+  CONTENT_KINDS,
   type JobStatus,
-  JobStatuses,
-  LibraryEntrySources,
-  LibraryHiddenFilters,
-  LibrarySortFields,
+  JOB_STATUSES,
+  LIBRARY_ENTRY_SOURCES,
+  LIBRARY_HIDDEN_FILTERS,
+  LIBRARY_SORT_FIELDS,
   type PsPlusTier,
   type RefreshCadence,
-  RefreshCadences,
+  REFRESH_CADENCES,
   type SizeSource,
-  SortDirections,
-  StorageKinds,
-  StoreUnavailableReasons,
+  SIZE_SOURCES,
+  SORT_DIRECTIONS,
+  STORAGE_KINDS,
+  STORE_UNAVAILABLE_REASONS,
   type TrophyMatch,
-  TrophyMatches,
+  TROPHY_MATCHES,
   type TrophyProgressReason,
-  TrophyProgressReasons,
+  TROPHY_PROGRESS_REASONS,
   type TrophyProgressState,
-  TrophyProgressStates,
-  UNMEASURED_SIZE_SOURCE,
+  TROPHY_PROGRESS_STATES,
 } from '../../src/curator/curator.models';
-import { ControlRoutes } from './control-routes';
+import { CONTROL_ROUTES } from './control-routes';
 import { CONSOLE_PLATFORM_ERROR, DEVICE_KIND_ERROR } from '../../src/consoles/consoles.messages';
 import { HEALTHY_BODY, HEALTH_PATH } from '../../src/shared/health';
-import { ContentTypes } from '../../src/shared/content-types';
-import { environment } from '../../src/environments/environment.e2e';
+import { CONTENT_TYPES } from '../../src/shared/content-types';
+import { ENVIRONMENT } from '../../src/environments/environment.e2e';
 import {
-  AccountActions,
-  CuratorConsoleCapacityDefaultsGb,
-  CuratorDetails,
-  CuratorFallbacks,
-  CuratorPageLimits,
-  EnrichmentProviders,
+  ACCOUNT_ACTIONS,
+  CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB,
+  CURATOR_DETAILS,
+  CURATOR_PAGE_LIMITS,
+  ENRICHMENT_PROVIDERS,
   PROFILE_LINK_HANDLE_PLACEHOLDER,
-  ProfileLinkSites,
+  PROFILE_LINK_SITES,
 } from './curator-constants';
 import {
   newCatalogGame,
@@ -64,8 +62,40 @@ import {
   type SeededLibraryGame,
 } from './curator-records';
 import { e2eContract } from './e2e-identity-contract';
-import { PsnDeviceActivationTypes, PsnOnlineStatuses } from '../psn-constants';
+import { PSN_DEVICE_ACTIVATION_TYPES, PSN_ONLINE_STATUSES } from '../psn-constants';
 import e2eSettings from '../e2e-settings.json';
+
+const NO_FAILURES = 0;
+
+const NO_BUFFER_GB = 0;
+
+const FILLED_FIRST = 0;
+
+const NO_OFFSET = 0;
+
+const SORTS_AFTER = 1;
+
+const SORTS_BEFORE = -1;
+
+const FREE_PRICE_CENTS = 0;
+
+const FIRST_ISSUED_NUMBER = 1;
+
+const TOP_RANK = 1;
+
+const NO_GIGABYTES = 0;
+
+const NO_TITLES = 0;
+
+const NO_RECORDS = 0;
+
+const SINGLE_RECORD = 1;
+
+const FIRST_ITEM = 0;
+
+function numericParameter(value: unknown, fallback: number): number {
+  return value ? Number(value) : fallback;
+}
 
 export type {
   ConsoleDeviceLinkState,
@@ -82,7 +112,7 @@ function newRouteParamName(): string {
   return `p${randomUUID().replaceAll('-', '')}`;
 }
 
-const RouteParam = {
+const ROUTE_PARAM = {
   consoleId: newRouteParamName(),
   deviceId: newRouteParamName(),
   gameId: newRouteParamName(),
@@ -165,11 +195,11 @@ export interface TrophySummary {
 }
 
 const DEFAULT_REFRESH_SCHEDULE: RefreshSchedule = {
-  cadence: RefreshCadences.weekly,
+  cadence: REFRESH_CADENCES.weekly,
   ps_plus_watch: false,
   next_run_at: newFutureInstant(),
   last_run_at: newUtcInstant(),
-  consecutive_failures: 0,
+  consecutive_failures: NO_FAILURES,
   paused_reason: null,
 };
 
@@ -233,9 +263,9 @@ export interface GameSummary {
 interface CollectionGame {
   game_id: string;
   title: string;
-  genre: string;
-  aaa_tier: string;
-  franchise: string;
+  genre: string | null;
+  aaa_tier: string | null;
+  franchise: string | null;
   composite_score: number | null;
   rank_score: number;
   size_gb: number;
@@ -349,19 +379,19 @@ export interface ConsoleDeviceLink {
   state: ConsoleDeviceLinkState;
 }
 
-const LIBRARY_SORT_FIELDS = Object.values(LibrarySortFields);
-type LibrarySortField = (typeof LIBRARY_SORT_FIELDS)[number];
+const SORTABLE_LIBRARY_FIELDS = Object.values(LIBRARY_SORT_FIELDS);
+type LibrarySortField = (typeof SORTABLE_LIBRARY_FIELDS)[number];
 
 function queryLibraryGames(games: LibraryGame[], req: Request): { games: LibraryGame[]; total: number } {
-  const q = (req.query[CuratorQueryParams.q] as string | undefined)?.toLowerCase();
-  const genre = req.query[CuratorQueryParams.genre] as string | undefined;
-  const sortParam = req.query[CuratorQueryParams.sort] as string | undefined;
-  const sort: LibrarySortField = LIBRARY_SORT_FIELDS.includes(sortParam as LibrarySortField)
+  const q = (req.query[CURATOR_QUERY_PARAMS.q] as string | undefined)?.toLowerCase();
+  const genre = req.query[CURATOR_QUERY_PARAMS.genre] as string | undefined;
+  const sortParam = req.query[CURATOR_QUERY_PARAMS.sort] as string | undefined;
+  const sort: LibrarySortField = SORTABLE_LIBRARY_FIELDS.includes(sortParam as LibrarySortField)
     ? (sortParam as LibrarySortField)
-    : LibrarySortFields.title;
-  const desc = req.query[CuratorQueryParams.sortDir] === SortDirections.desc;
-  const limit = req.query[CuratorQueryParams.limit] ? parseInt(req.query[CuratorQueryParams.limit] as string, 10) : CuratorPageLimits.library;
-  const offset = req.query[CuratorQueryParams.offset] ? parseInt(req.query[CuratorQueryParams.offset] as string, 10) : 0;
+    : LIBRARY_SORT_FIELDS.title;
+  const desc = req.query[CURATOR_QUERY_PARAMS.sortDir] === SORT_DIRECTIONS.desc;
+  const limit = numericParameter(req.query[CURATOR_QUERY_PARAMS.limit], CURATOR_PAGE_LIMITS.library);
+  const offset = numericParameter(req.query[CURATOR_QUERY_PARAMS.offset], NO_OFFSET);
 
   let filtered = games;
   if (q) {
@@ -375,8 +405,8 @@ function queryLibraryGames(games: LibraryGame[], req: Request): { games: Library
     const av = a[sort];
     const bv = b[sort];
     if (av === null && bv === null) return a.title.localeCompare(b.title);
-    if (av === null) return 1;
-    if (bv === null) return -1;
+    if (av === null) return SORTS_AFTER;
+    if (bv === null) return SORTS_BEFORE;
     const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : (av as number) - (bv as number);
     return desc ? -cmp : cmp;
   });
@@ -401,8 +431,8 @@ function normalizeLibraryGames(games: SeededLibraryGame[]): LibraryGame[] {
     opencritic_enriched: g.opencritic_enriched,
     percent_completed: g.percent_completed ?? null,
     platforms: g.platforms ?? [],
-    source: g.source ?? LibraryEntrySources.psn,
-    trophy_match: g.trophy_match ?? TrophyMatches.notAttempted,
+    source: g.source ?? LIBRARY_ENTRY_SOURCES.psn,
+    trophy_match: g.trophy_match ?? TROPHY_MATCHES.notAttempted,
   }));
 }
 
@@ -417,16 +447,16 @@ function hiddenFor(sub: string): Set<string> {
 
 function trophyProgressFor(user: UserRecord): TrophyProgress {
   if (user.psn === null) {
-    return { state: TrophyProgressStates.off, reason: TrophyProgressReasons.noLink };
+    return { state: TROPHY_PROGRESS_STATES.off, reason: TROPHY_PROGRESS_REASONS.noLink };
   }
   if (!user.psnPreferences.harvest_trophies) {
-    return { state: TrophyProgressStates.off, reason: TrophyProgressReasons.harvestOff };
+    return { state: TROPHY_PROGRESS_STATES.off, reason: TROPHY_PROGRESS_REASONS.harvestOff };
   }
   const games = libraryGames.get(user.sub) ?? [];
   if (games.every((game) => game.percent_completed === null)) {
-    return { state: TrophyProgressStates.pending, reason: TrophyProgressReasons.neverRefreshed };
+    return { state: TROPHY_PROGRESS_STATES.pending, reason: TROPHY_PROGRESS_REASONS.neverRefreshed };
   }
-  return { state: TrophyProgressStates.on, reason: null };
+  return { state: TROPHY_PROGRESS_STATES.on, reason: null };
 }
 
 export interface LibraryRefreshResultSummary {
@@ -443,12 +473,12 @@ interface LibraryRun {
 }
 
 interface LibraryRefreshOutcome {
-  status: typeof JobStatuses.succeeded | typeof JobStatuses.failed;
+  status: typeof JOB_STATUSES.succeeded | typeof JOB_STATUSES.failed;
   error?: string;
   result_summary?: LibraryRefreshResultSummary;
 }
 
-export type EnrichmentRunTerminalStatus = typeof JobStatuses.succeeded | typeof JobStatuses.failed | typeof JobStatuses.cancelled;
+export type EnrichmentRunTerminalStatus = typeof JOB_STATUSES.succeeded | typeof JOB_STATUSES.failed | typeof JOB_STATUSES.cancelled;
 
 export interface EnrichmentRunOutcome {
   status: EnrichmentRunTerminalStatus;
@@ -463,9 +493,8 @@ interface EnrichmentRun {
   result_summary: Record<string, unknown> | null;
 }
 
-const ENRICHMENT_RUN_LEAVES_THE_QUEUE_AFTER_MS = e2eSettings.mockTimings.enrichmentRunLeavesQueueAfterMs;
 const ENRICHMENT_RUN_SETTLES_ONE_LIVE_POLL_LATER_MS =
-  environment.adminEnrichmentPollIntervalMs + e2eSettings.mockTimings.enrichmentRunSettlesAfterPollMs;
+  ENVIRONMENT.adminEnrichmentPollIntervalMs + e2eSettings.mockTimings.enrichmentRunSettlesAfterPollMs;
 
 
 
@@ -504,7 +533,7 @@ const profileSettings = new Map<string, ProfileSettings>();
 const profileLinkHandles = new Map<string, Map<string, string>>();
 const followEdges: FollowEdge[] = [];
 
-const PROFILE_LINK_SITES = Object.values(ProfileLinkSites);
+const LINKABLE_PROFILE_SITES = Object.values(PROFILE_LINK_SITES);
 
 const PROFILE_LINK_HANDLE_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
 
@@ -519,21 +548,20 @@ const EMPTY_PS_PLUS_ROTATION: PsPlusRotation = {
 };
 
 const E2E_CONTRACT = e2eContract();
-const DEFAULT_SUB = E2E_CONTRACT.defaultSub;
-let nextShareSlug = 1;
-let nextConsoleId = 1;
-let nextDeviceId = 1;
-let nextEnrichmentRunId = 1;
+let nextShareSlug = FIRST_ISSUED_NUMBER;
+let nextConsoleId = FIRST_ISSUED_NUMBER;
+let nextDeviceId = FIRST_ISSUED_NUMBER;
+let nextEnrichmentRunId = FIRST_ISSUED_NUMBER;
 let latestEnrichmentRunId: string | null = null;
 let nextEnrichmentOutcome: EnrichmentRunOutcome | null = null;
 
 function logAction(sub: string, action: string, detail: string | null = null): void {
   const entries = actionLog.get(sub) ?? [];
-  entries.push({ action, detail, occurred_at: new Date().toISOString(), outcome: AccountActionOutcomes.completed });
+  entries.push({ action, detail, occurred_at: new Date().toISOString(), outcome: ACCOUNT_ACTION_OUTCOMES.completed });
   actionLog.set(sub, entries);
 }
 
-let CATALOG_GAMES: GameSummary[] = Array.from({ length: randomIntBetween(1, CuratorPageLimits.catalog) }, newCatalogGame);
+let CATALOG_GAMES: GameSummary[] = Array.from({ length: newPositiveBelow(CURATOR_PAGE_LIMITS.catalog) }, newCatalogGame);
 
 export interface StoreSearchHit {
   id: string;
@@ -568,7 +596,7 @@ function toCatalogSummary(game: GameSummary) {
   };
 }
 
-const CATALOG_SORT_FIELDS = Object.values(CatalogSortFields);
+const SORTABLE_CATALOG_FIELDS = Object.values(CATALOG_SORT_FIELDS);
 
 function priceRank(game: GameSummary): number | null {
   const price = game.price;
@@ -576,45 +604,45 @@ function priceRank(game: GameSummary): number | null {
     return null;
   }
   if (price.is_free === true) {
-    return 0;
+    return FREE_PRICE_CENTS;
   }
   return price.discounted_cents ?? price.base_cents;
 }
 
 function sortCatalog(games: GameSummary[], req: Request): GameSummary[] {
-  const asked = req.query[CuratorQueryParams.sort] as string | undefined;
-  const field: CatalogSortField = CATALOG_SORT_FIELDS.includes(asked as CatalogSortField)
+  const asked = req.query[CURATOR_QUERY_PARAMS.sort] as string | undefined;
+  const field: CatalogSortField = SORTABLE_CATALOG_FIELDS.includes(asked as CatalogSortField)
     ? (asked as CatalogSortField)
-    : CatalogSortFields.title;
-  const desc = req.query[CuratorQueryParams.sortDir] === SortDirections.desc;
+    : CATALOG_SORT_FIELDS.title;
+  const desc = req.query[CURATOR_QUERY_PARAMS.sortDir] === SORT_DIRECTIONS.desc;
   return [...games].sort((a, b) => {
-    if (field === CatalogSortFields.title) {
+    if (field === CATALOG_SORT_FIELDS.title) {
       const byTitle = a.canonical_title.localeCompare(b.canonical_title);
       return desc ? -byTitle : byTitle;
     }
     const left = priceRank(a);
     const right = priceRank(b);
     if (left === null && right === null) return a.canonical_title.localeCompare(b.canonical_title);
-    if (left === null) return 1;
-    if (right === null) return -1;
+    if (left === null) return SORTS_AFTER;
+    if (right === null) return SORTS_BEFORE;
     return desc ? right - left : left - right;
   });
 }
 
 function matchesKind(game: GameSummary, req: Request): boolean {
-  const kind = (req.query[CuratorQueryParams.kind] as string | undefined) ?? ContentKinds.game;
+  const kind = (req.query[CURATOR_QUERY_PARAMS.kind] as string | undefined) ?? CONTENT_KINDS.game;
   if (kind === ALL_CATALOG_KINDS) {
     return true;
   }
-  if (kind === ContentKinds.game) {
-    return game.content_kind === undefined || game.content_kind === null || game.content_kind === ContentKinds.game;
+  if (kind === CONTENT_KINDS.game) {
+    return game.content_kind === undefined || game.content_kind === null || game.content_kind === CONTENT_KINDS.game;
   }
   return game.content_kind === kind;
 }
 
 const PRESENCE = {
-  online_status: PsnOnlineStatuses.online,
-  platform: ConsolePlatforms.ps5,
+  online_status: PSN_ONLINE_STATUSES.online,
+  platform: CONSOLE_PLATFORMS.ps5,
   last_online_date: newUtcInstant(),
   game_title: newText(),
 };
@@ -625,9 +653,9 @@ const DEVICES = {
   devices: [
     {
       device_id: HARVESTED_DEVICE_ID,
-      device_type: ConsolePlatforms.ps5,
+      device_type: CONSOLE_PLATFORMS.ps5,
       device_name: newDisplayName(),
-      activation_type: PsnDeviceActivationTypes.primary,
+      activation_type: PSN_DEVICE_ACTIVATION_TYPES.primary,
       activation_date: newUtcInstant(),
       deactivation_date: null,
     },
@@ -647,7 +675,7 @@ function subFromRequest(req: Request): string {
   if (typeof header === 'string' && header.length > 0) {
     return header;
   }
-  return DEFAULT_SUB;
+  return E2E_CONTRACT.defaultSub;
 }
 
 function psnAccountIdFor(sub: string): string {
@@ -691,7 +719,7 @@ function refusedForLackingAdmin(req: Request, res: Response): boolean {
   if (getUser(subFromRequest(req)).isAdmin) {
     return false;
   }
-  res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.adminClaimRequired });
+  res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.adminClaimRequired });
   return true;
 }
 
@@ -828,7 +856,7 @@ function profileLinksFor(sub: string): { site_key: string; display_name: string;
   if (!handles) {
     return [];
   }
-  return PROFILE_LINK_SITES.flatMap((site) => {
+  return LINKABLE_PROFILE_SITES.flatMap((site) => {
     const handle = handles.get(site.site_key);
     if (handle === undefined) {
       return [];
@@ -870,13 +898,13 @@ function toCollectionGame(game: GameSummary): CollectionGame {
   return {
     game_id: game.game_id,
     title: game.canonical_title,
-    genre: game.genre ?? CuratorFallbacks.genre,
-    aaa_tier: game.aaa_tier ?? AaaTiers.indie,
-    franchise: game.franchise ?? game.canonical_title,
+    genre: game.genre,
+    aaa_tier: game.aaa_tier,
+    franchise: game.franchise,
     composite_score: newScore(),
-    rank_score: 1,
+    rank_score: TOP_RANK,
     size_gb: newScore(),
-    size_source: game.size_source ?? UNMEASURED_SIZE_SOURCE,
+    size_source: game.size_source ?? SIZE_SOURCES.default,
   };
 }
 
@@ -906,7 +934,7 @@ function generateCollection(
     (matches(game) ? included : excluded).push(toCollectionGame(game));
   }
 
-  const usedGb = included.length > 0 ? included.reduce((sum, game) => sum + game.size_gb, 0) : null;
+  const usedGb = included.length > 0 ? included.reduce((sum, game) => sum + game.size_gb, NO_GIGABYTES) : null;
   return { included, excluded, used_gb: usedGb };
 }
 
@@ -923,8 +951,8 @@ function pageCollectionResult(
   ignored_filters: { filter: string; reason: string }[];
   excluded_for_missing_trophy_data: number;
 } {
-  const limit = Number(req.query[CuratorQueryParams.limit] ?? CuratorPageLimits.collectionPreview);
-  const offset = Number(req.query[CuratorQueryParams.offset] ?? 0);
+  const limit = Number(req.query[CURATOR_QUERY_PARAMS.limit] ?? CURATOR_PAGE_LIMITS.collectionPreview);
+  const offset = Number(req.query[CURATOR_QUERY_PARAMS.offset] ?? NO_OFFSET);
   return {
     included: result.included.slice(offset, offset + limit),
     excluded: result.excluded.slice(offset, offset + limit),
@@ -933,7 +961,7 @@ function pageCollectionResult(
     included_game_ids: result.included.map((game) => game.game_id),
     used_gb: result.used_gb,
     ignored_filters: [],
-    excluded_for_missing_trophy_data: 0,
+    excluded_for_missing_trophy_data: NO_TITLES,
   };
 }
 
@@ -945,7 +973,7 @@ function toProfileDefinition(
 
 
 
-const CONTROL_PATHS = new Set<string>(Object.values(ControlRoutes));
+const CONTROL_PATHS = new Set<string>(Object.values(CONTROL_ROUTES));
 
 export function createCuratorApp(): Express {
   const app = express();
@@ -958,20 +986,20 @@ export function createCuratorApp(): Express {
     next();
   });
 
-  app.post(ControlRoutes.reset, (_req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.reset, (_req: Request, res: Response) => {
     users.clear();
     consoleRecords.clear();
     storageDeviceRecords.clear();
     consoleInstalls.clear();
     deviceInstalls.clear();
     definitions.clear();
-    collectionFollows.length = 0;
+    collectionFollows.length = NO_RECORDS;
     libraryRuns.clear();
     nextLibraryOutcome.clear();
     enrichmentRuns.clear();
     latestEnrichmentRunId = null;
     nextEnrichmentOutcome = null;
-    nextEnrichmentRunId = 1;
+    nextEnrichmentRunId = FIRST_ISSUED_NUMBER;
     actionLog.clear();
     libraryGames.clear();
     hiddenLibraryGames.clear();
@@ -982,68 +1010,68 @@ export function createCuratorApp(): Express {
     consoleDeviceLinks.clear();
     profileSettings.clear();
     profileLinkHandles.clear();
-    followEdges.length = 0;
+    followEdges.length = NO_RECORDS;
     storeSearchHits = [];
-    nextShareSlug = 1;
-    nextConsoleId = 1;
-    nextDeviceId = 1;
+    nextShareSlug = FIRST_ISSUED_NUMBER;
+    nextConsoleId = FIRST_ISSUED_NUMBER;
+    nextDeviceId = FIRST_ISSUED_NUMBER;
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.catalogGames, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.catalogGames, (req: Request, res: Response) => {
     const body = req.body as { games?: GameSummary[] };
     CATALOG_GAMES = body.games ?? CATALOG_GAMES;
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.storeSearchHits, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.storeSearchHits, (req: Request, res: Response) => {
     const body = req.body as { hits?: StoreSearchHit[] };
     storeSearchHits = body.hits ?? [];
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.consoles, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.consoles, (req: Request, res: Response) => {
     const body = req.body as { consoleIds?: string[] };
     consoleRecords.set(
-      DEFAULT_SUB,
+      E2E_CONTRACT.defaultSub,
       (body.consoleIds ?? []).map((consoleId) => ({
         console_id: consoleId,
-        identity_sub: DEFAULT_SUB,
+        identity_sub: E2E_CONTRACT.defaultSub,
         name: consoleId,
-        platform: ConsolePlatforms.ps5,
-        raw_capacity_gb: CuratorConsoleCapacityDefaultsGb.ps5,
+        platform: CONSOLE_PLATFORMS.ps5,
+        raw_capacity_gb: CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB.ps5,
         model: null,
-        update_buffer_gb: 0,
+        update_buffer_gb: NO_BUFFER_GB,
         routing_genres: [],
-        fill_order: 0,
+        fill_order: FILLED_FIRST,
       })),
     );
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.libraryGames, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.libraryGames, (req: Request, res: Response) => {
     const body = req.body as { games?: SeededLibraryGame[] };
-    libraryGames.set(DEFAULT_SUB, normalizeLibraryGames(body.games ?? []));
+    libraryGames.set(E2E_CONTRACT.defaultSub, normalizeLibraryGames(body.games ?? []));
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.libraryRefreshOutcome, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.libraryRefreshOutcome, (req: Request, res: Response) => {
     const body = req.body as LibraryRefreshOutcome;
-    nextLibraryOutcome.set(DEFAULT_SUB, body);
+    nextLibraryOutcome.set(E2E_CONTRACT.defaultSub, body);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.enrichmentRunOutcome, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.enrichmentRunOutcome, (req: Request, res: Response) => {
     nextEnrichmentOutcome = req.body as EnrichmentRunOutcome;
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.enrichmentRun, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.enrichmentRun, (req: Request, res: Response) => {
     const body = req.body as Partial<EnrichmentRun>;
     const runId = body.run_id ?? `enrichment-run-${nextEnrichmentRunId++}`;
     enrichmentRuns.set(runId, {
       run_id: runId,
-      status: body.status ?? JobStatuses.queued,
+      status: body.status ?? JOB_STATUSES.queued,
       error: body.error ?? null,
       result_summary: body.result_summary ?? null,
     });
@@ -1051,40 +1079,40 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.psnLink, (req: Request, res: Response) => {
-    const user = getUser(DEFAULT_SUB);
+  app.post(CONTROL_ROUTES.psnLink, (req: Request, res: Response) => {
+    const user = getUser(E2E_CONTRACT.defaultSub);
     user.psn = psnLinkFrom(req.body as Partial<PsnLink>);
-    user.psnAccountId ??= psnAccountIdFor(DEFAULT_SUB);
+    user.psnAccountId ??= psnAccountIdFor(E2E_CONTRACT.defaultSub);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.psnPreferences, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.psnPreferences, (req: Request, res: Response) => {
     const body = req.body as Partial<PsnPreferences>;
-    const user = getUser(DEFAULT_SUB);
+    const user = getUser(E2E_CONTRACT.defaultSub);
     user.psnPreferences = { ...DEFAULT_PSN_PREFERENCES, ...body };
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.enrichmentKeys, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.enrichmentKeys, (req: Request, res: Response) => {
     const body = req.body as Partial<EnrichmentKeyStatus>;
-    const user = getUser(DEFAULT_SUB);
+    const user = getUser(E2E_CONTRACT.defaultSub);
     user.enrichmentKeys = { ...DEFAULT_ENRICHMENT_KEY_STATUS, ...body };
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.admin, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.admin, (req: Request, res: Response) => {
     const body = req.body as { isAdmin?: boolean };
-    getUser(DEFAULT_SUB).isAdmin = body.isAdmin ?? true;
+    getUser(E2E_CONTRACT.defaultSub).isAdmin = body.isAdmin ?? true;
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.seedUser, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.seedUser, (req: Request, res: Response) => {
     const body = req.body as { sub: string };
     getUser(body.sub);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userPsnLink, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userPsnLink, (req: Request, res: Response) => {
     const body = req.body as Partial<PsnLink> & { sub: string; psn_account_id?: string };
     const user = getUser(body.sub);
     user.psn = psnLinkFrom(body);
@@ -1092,7 +1120,7 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userPsnProfile, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userPsnProfile, (req: Request, res: Response) => {
     const body = req.body as { sub: string; online_id?: string; trophy_summary?: TrophySummary };
     const user = getUser(body.sub);
     user.onlineId = body.online_id ?? user.onlineId;
@@ -1100,34 +1128,34 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userPsnPreferences, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userPsnPreferences, (req: Request, res: Response) => {
     const body = req.body as Partial<PsnPreferences> & { sub: string };
     const user = getUser(body.sub);
     user.psnPreferences = { ...DEFAULT_PSN_PREFERENCES, ...body };
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userRefreshSchedule, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userRefreshSchedule, (req: Request, res: Response) => {
     const { sub, ...schedule } = req.body as Partial<RefreshSchedule> & { sub: string };
     getUser(sub).refreshSchedule = { ...DEFAULT_REFRESH_SCHEDULE, ...schedule };
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userProfileSettings, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userProfileSettings, (req: Request, res: Response) => {
     const body = req.body as Partial<ProfileSettings> & { sub: string };
     getUser(body.sub);
     profileSettings.set(body.sub, { ...DEFAULT_PROFILE_SETTINGS, ...settingsFor(body.sub), ...body });
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userLibraryGames, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userLibraryGames, (req: Request, res: Response) => {
     const body = req.body as { sub: string; games?: SeededLibraryGame[] };
     getUser(body.sub);
     libraryGames.set(body.sub, normalizeLibraryGames(body.games ?? []));
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userCollections, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userCollections, (req: Request, res: Response) => {
     const body = req.body as {
       sub: string;
       definitions?: {
@@ -1155,7 +1183,7 @@ export function createCuratorApp(): Express {
         aaa_tier_filter: null,
         include_inactive: false,
         min_percent_completed: null,
-        visibility: d.visibility ?? CollectionVisibilities.private,
+        visibility: d.visibility ?? COLLECTION_VISIBILITIES.private,
         share_slug: `slug-${nextShareSlug++}`,
         install_target_console_id: d.install_target_console_id ?? null,
         game_ids: d.game_ids ?? [],
@@ -1164,36 +1192,36 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userPsPlusRotation, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userPsPlusRotation, (req: Request, res: Response) => {
     const { sub, ...rotation } = req.body as Partial<PsPlusRotation> & { sub: string };
     getUser(sub);
     psPlusRotations.set(sub, { ...EMPTY_PS_PLUS_ROTATION, ...rotation });
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.userFriendRequests, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.userFriendRequests, (req: Request, res: Response) => {
     const body = req.body as { sub: string; requests?: FriendRequest[] };
     getUser(body.sub);
     receivedFriendRequests.set(body.sub, body.requests ?? []);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.consoleDeviceLink, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.consoleDeviceLink, (req: Request, res: Response) => {
     const body = req.body as { console_id: string; device_id?: string; state?: ConsoleDeviceLinkState };
     consoleDeviceLinks.set(body.console_id, {
       device_id: body.device_id ?? HARVESTED_DEVICE_ID,
-      state: body.state ?? ConsoleDeviceLinkStates.linked,
+      state: body.state ?? CONSOLE_DEVICE_LINK_STATES.linked,
     });
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.hiddenLibraryGames, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.hiddenLibraryGames, (req: Request, res: Response) => {
     const body = req.body as { game_ids?: string[] };
-    hiddenLibraryGames.set(DEFAULT_SUB, new Set(body.game_ids ?? []));
+    hiddenLibraryGames.set(E2E_CONTRACT.defaultSub, new Set(body.game_ids ?? []));
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(ControlRoutes.follow, (req: Request, res: Response) => {
+  app.post(CONTROL_ROUTES.follow, (req: Request, res: Response) => {
     const body = req.body as { follower_sub: string; followed_sub: string };
     getUser(body.follower_sub);
     getUser(body.followed_sub);
@@ -1206,10 +1234,10 @@ export function createCuratorApp(): Express {
 
 
   app.get(HEALTH_PATH, (_req: Request, res: Response) => {
-    res.type(ContentTypes.plainText).send(HEALTHY_BODY);
+    res.type(CONTENT_TYPES.plainText).send(HEALTHY_BODY);
   });
 
-  app.get(CuratorRoutes.me, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.me, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     res.json({
       sub: user.sub,
@@ -1220,9 +1248,9 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.delete(CuratorRoutes.me, (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.me, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    logAction(sub, AccountActions.accountDeleted);
+    logAction(sub, ACCOUNT_ACTIONS.accountDeleted);
     users.delete(sub);
     consoleRecords.delete(sub);
     storageDeviceRecords.delete(sub);
@@ -1232,15 +1260,15 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.meActions, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meActions, (req: Request, res: Response) => {
     res.json({ actions: actionLog.get(subFromRequest(req)) ?? [] });
   });
 
-  app.post(CuratorRoutes.psnLink, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.psnLink, (req: Request, res: Response) => {
     const body = req.body as Record<string, unknown>;
     const npsso = body['npsso'] as string | undefined;
     if (!npsso) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ error: CuratorDetails.npssoRequired });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ error: CURATOR_DETAILS.npssoRequired });
       return;
     }
 
@@ -1248,31 +1276,31 @@ export function createCuratorApp(): Express {
     const user = getUser(sub);
     user.psn = psnLinkFrom({});
     user.psnAccountId ??= psnAccountIdFor(sub);
-    logAction(sub, AccountActions.linkRequested);
+    logAction(sub, ACCOUNT_ACTIONS.linkRequested);
     res.status(constants.HTTP_STATUS_OK).json({ linked: true, psn: user.psn });
   });
 
-  app.delete(CuratorRoutes.psnLink, (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.psnLink, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const user = getUser(sub);
     user.psn = null;
-    logAction(sub, AccountActions.unlinked);
+    logAction(sub, ACCOUNT_ACTIONS.unlinked);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.mePsnPreferences, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.mePsnPreferences, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     res.json(user.psnPreferences);
   });
 
-  app.put(CuratorRoutes.mePsnPreferences, (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.mePsnPreferences, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     const body = req.body as Partial<PsnPreferences>;
@@ -1280,20 +1308,20 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.meRefreshSchedule, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meRefreshSchedule, (req: Request, res: Response) => {
     const schedule = getUser(subFromRequest(req)).refreshSchedule;
     if (!schedule) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.noRefreshSchedule });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.noRefreshSchedule });
       return;
     }
     res.json(schedule);
   });
 
-  app.put(CuratorRoutes.meRefreshSchedule, (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.meRefreshSchedule, (req: Request, res: Response) => {
     const body = req.body as Partial<RefreshSchedule>;
     const user = getUser(subFromRequest(req));
-    if (body.cadence !== RefreshCadences.daily && body.cadence !== RefreshCadences.weekly && body.cadence !== RefreshCadences.monthly) {
-      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CuratorDetails.unknownCadence });
+    if (body.cadence !== REFRESH_CADENCES.daily && body.cadence !== REFRESH_CADENCES.weekly && body.cadence !== REFRESH_CADENCES.monthly) {
+      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CURATOR_DETAILS.unknownCadence });
       return;
     }
     user.refreshSchedule = {
@@ -1305,24 +1333,24 @@ export function createCuratorApp(): Express {
     res.json(user.refreshSchedule);
   });
 
-  app.delete(CuratorRoutes.meRefreshSchedule, (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.meRefreshSchedule, (req: Request, res: Response) => {
     getUser(subFromRequest(req)).refreshSchedule = null;
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.meEnrichmentKeys, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meEnrichmentKeys, (req: Request, res: Response) => {
     res.json(getUser(subFromRequest(req)).enrichmentKeys);
   });
 
-  app.put(`${CuratorRoutes.meEnrichmentKeys}/:${RouteParam.provider}`, (req: Request, res: Response) => {
-    const provider = pathParam(req, RouteParam.provider);
-    if (provider !== EnrichmentProviders.rawg && provider !== EnrichmentProviders.opencritic) {
-      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CuratorDetails.unknownProvider });
+  app.put(`${CURATOR_ROUTES.meEnrichmentKeys}/:${ROUTE_PARAM.provider}`, (req: Request, res: Response) => {
+    const provider = pathParam(req, ROUTE_PARAM.provider);
+    if (provider !== ENRICHMENT_PROVIDERS.rawg && provider !== ENRICHMENT_PROVIDERS.opencritic) {
+      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CURATOR_DETAILS.unknownProvider });
       return;
     }
     const body = req.body as { api_key?: string };
     if (!body.api_key || !body.api_key.trim()) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.apiKeyEmpty });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.apiKeyEmpty });
       return;
     }
 
@@ -1330,7 +1358,7 @@ export function createCuratorApp(): Express {
     const user = getUser(sub);
     const now = new Date().toISOString();
     const clearedBySuccessfulSave = null;
-    if (provider === EnrichmentProviders.rawg) {
+    if (provider === ENRICHMENT_PROVIDERS.rawg) {
       user.enrichmentKeys.rawg_configured = true;
       user.enrichmentKeys.rawg_added_at = now;
       user.enrichmentKeys.rawg_key_rejected_at = clearedBySuccessfulSave;
@@ -1339,51 +1367,51 @@ export function createCuratorApp(): Express {
       user.enrichmentKeys.opencritic_added_at = now;
       user.enrichmentKeys.opencritic_key_rejected_at = clearedBySuccessfulSave;
     }
-    logAction(sub, AccountActions.enrichmentKeyAdded, provider);
+    logAction(sub, ACCOUNT_ACTIONS.enrichmentKeyAdded, provider);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.delete(`${CuratorRoutes.meEnrichmentKeys}/:${RouteParam.provider}`, (req: Request, res: Response) => {
-    const provider = pathParam(req, RouteParam.provider);
-    if (provider !== EnrichmentProviders.rawg && provider !== EnrichmentProviders.opencritic) {
-      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CuratorDetails.unknownProvider });
+  app.delete(`${CURATOR_ROUTES.meEnrichmentKeys}/:${ROUTE_PARAM.provider}`, (req: Request, res: Response) => {
+    const provider = pathParam(req, ROUTE_PARAM.provider);
+    if (provider !== ENRICHMENT_PROVIDERS.rawg && provider !== ENRICHMENT_PROVIDERS.opencritic) {
+      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CURATOR_DETAILS.unknownProvider });
       return;
     }
 
     const sub = subFromRequest(req);
     const user = getUser(sub);
-    if (provider === EnrichmentProviders.rawg) {
+    if (provider === ENRICHMENT_PROVIDERS.rawg) {
       user.enrichmentKeys.rawg_configured = false;
       user.enrichmentKeys.rawg_added_at = null;
     } else {
       user.enrichmentKeys.opencritic_configured = false;
       user.enrichmentKeys.opencritic_added_at = null;
     }
-    logAction(sub, AccountActions.enrichmentKeyRemoved, provider);
+    logAction(sub, ACCOUNT_ACTIONS.enrichmentKeyRemoved, provider);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.trophiesSummary, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.trophiesSummary, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     if (!user.psnPreferences.harvest_trophies) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.trophyHarvestingDisabled });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.trophyHarvestingDisabled });
       return;
     }
     res.json(user.trophySummary);
   });
 
-  app.get(CuratorRoutes.identity, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.identity, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     if (!user.psnPreferences.harvest_identity) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.identityHarvestingDisabled });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.identityHarvestingDisabled });
       return;
     }
     res.json({
@@ -1393,41 +1421,41 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.get(CuratorRoutes.presence, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.presence, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     if (!user.psnPreferences.harvest_presence) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.presenceHarvestingDisabled });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.presenceHarvestingDisabled });
       return;
     }
     res.json(PRESENCE);
   });
 
-  app.get(CuratorRoutes.devices, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.devices, (req: Request, res: Response) => {
     const user = getUser(subFromRequest(req));
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     if (!user.psnPreferences.harvest_devices) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.deviceHarvestingDisabled });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.deviceHarvestingDisabled });
       return;
     }
     res.json(DEVICES);
   });
 
-  app.get(CuratorRoutes.catalogGames, (req: Request, res: Response) => {
-    const q = req.query[CuratorQueryParams.q] as string | undefined;
-    const franchise = req.query[CuratorQueryParams.franchise] as string | undefined;
-    const genre = req.query[CuratorQueryParams.genre] as string | undefined;
-    const aaaTier = req.query[CuratorQueryParams.aaaTier] as string | undefined;
-    const limit = req.query[CuratorQueryParams.limit] ? parseInt(req.query[CuratorQueryParams.limit] as string, 10) : CuratorPageLimits.catalog;
-    const offset = req.query[CuratorQueryParams.offset] ? parseInt(req.query[CuratorQueryParams.offset] as string, 10) : 0;
+  app.get(CURATOR_ROUTES.catalogGames, (req: Request, res: Response) => {
+    const q = req.query[CURATOR_QUERY_PARAMS.q] as string | undefined;
+    const franchise = req.query[CURATOR_QUERY_PARAMS.franchise] as string | undefined;
+    const genre = req.query[CURATOR_QUERY_PARAMS.genre] as string | undefined;
+    const aaaTier = req.query[CURATOR_QUERY_PARAMS.aaaTier] as string | undefined;
+    const limit = numericParameter(req.query[CURATOR_QUERY_PARAMS.limit], CURATOR_PAGE_LIMITS.catalog);
+    const offset = numericParameter(req.query[CURATOR_QUERY_PARAMS.offset], NO_OFFSET);
 
-    const excludeOwned = req.query[CuratorQueryParams.excludeOwned] === String(true);
+    const excludeOwned = req.query[CURATOR_QUERY_PARAMS.excludeOwned] === String(true);
     const owned = excludeOwned
       ? new Set((libraryGames.get(subFromRequest(req)) ?? []).map((game) => game.game_id))
       : new Set<string>();
@@ -1452,11 +1480,11 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.get(CuratorRoutes.catalogGamesByGameIdCollections(`:${RouteParam.gameId}`), (req: Request, res: Response) => {
-    const gameId = pathParam(req, RouteParam.gameId);
+  app.get(CURATOR_ROUTES.catalogGamesByGameIdCollections(`:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
+    const gameId = pathParam(req, ROUTE_PARAM.gameId);
     const holding: DefinitionRecord[] = [];
     for (const list of definitions.values()) {
-      holding.push(...list.filter((d) => d.visibility === CollectionVisibilities.public && d.game_ids.includes(gameId)));
+      holding.push(...list.filter((d) => d.visibility === COLLECTION_VISIBILITIES.public && d.game_ids.includes(gameId)));
     }
     res.json({
       collections: holding.map((d) => ({
@@ -1470,21 +1498,21 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.get(CuratorRoutes.catalogGenres, (_req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.catalogGenres, (_req: Request, res: Response) => {
     const genres = [...new Set(CATALOG_GAMES.map((game) => game.genre).filter((genre): genre is string => !!genre))];
     res.json({ genres });
   });
 
-  app.get(CuratorRoutes.catalogGamesByGameId(`:${RouteParam.gameId}`), (req: Request, res: Response) => {
-    const game = CATALOG_GAMES.find((candidate) => candidate.game_id === pathParam(req, RouteParam.gameId));
+  app.get(CURATOR_ROUTES.catalogGamesByGameId(`:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
+    const game = CATALOG_GAMES.find((candidate) => candidate.game_id === pathParam(req, ROUTE_PARAM.gameId));
     if (!game) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.noSuchGame });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.noSuchGame });
       return;
     }
     res.json(toCatalogSummary(game));
   });
 
-  app.post(CuratorRoutes.collectionsPreview, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.collectionsPreview, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const spec = req.body as {
       kind: string;
@@ -1494,12 +1522,12 @@ export function createCuratorApp(): Express {
       aaa_tier_filter?: string | null;
     };
 
-    if (spec.kind !== CollectionKinds.capacityFill && spec.kind !== CollectionKinds.filterList) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.unknownCollectionKind });
+    if (spec.kind !== COLLECTION_KINDS.capacityFill && spec.kind !== COLLECTION_KINDS.filterList) {
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.unknownCollectionKind });
       return;
     }
-    if (spec.kind === CollectionKinds.capacityFill && (!spec.console_id || !ownedConsoles(sub).has(spec.console_id))) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.consoleIdMissingOrUnknown });
+    if (spec.kind === COLLECTION_KINDS.capacityFill && (!spec.console_id || !ownedConsoles(sub).has(spec.console_id))) {
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.consoleIdMissingOrUnknown });
       return;
     }
 
@@ -1512,7 +1540,7 @@ export function createCuratorApp(): Express {
     res.json(pageCollectionResult(generated, req));
   });
 
-  app.post(CuratorRoutes.collections, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.collections, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const body = req.body as {
       name: string;
@@ -1528,8 +1556,8 @@ export function createCuratorApp(): Express {
       game_ids?: string[];
     };
 
-    if (body.kind !== CollectionKinds.capacityFill && body.kind !== CollectionKinds.filterList) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.unknownCollectionKind });
+    if (body.kind !== COLLECTION_KINDS.capacityFill && body.kind !== COLLECTION_KINDS.filterList) {
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.unknownCollectionKind });
       return;
     }
     if (userDefinitions(sub).some((d) => d.name === body.name)) {
@@ -1549,7 +1577,7 @@ export function createCuratorApp(): Express {
       aaa_tier_filter: body.aaa_tier_filter ?? null,
       include_inactive: body.include_inactive ?? false,
       min_percent_completed: body.min_percent_completed ?? null,
-      visibility: CollectionVisibilities.private,
+      visibility: COLLECTION_VISIBILITIES.private,
       share_slug: `slug-${nextShareSlug++}`,
       install_target_console_id: body.install_target_console_id ?? null,
       game_ids: body.game_ids ?? [],
@@ -1558,11 +1586,11 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_CREATED).json(toDefinitionResponse(definition));
   });
 
-  app.get(CuratorRoutes.collections, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.collections, (req: Request, res: Response) => {
     res.json(userDefinitions(subFromRequest(req)).map(toDefinitionResponse));
   });
 
-  app.get(CuratorRoutes.collectionsFollowed, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.collectionsFollowed, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const followed = collectionFollows
       .filter((f) => f.follower === sub)
@@ -1572,21 +1600,21 @@ export function createCuratorApp(): Express {
     res.json(followed.map(toDefinitionResponse));
   });
 
-  app.get(CuratorRoutes.collectionsByDefinitionId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.collectionsByDefinitionId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, RouteParam.id));
+    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, ROUTE_PARAM.id));
     if (!definition) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
     res.json({ ...toDefinitionResponse(definition), items: toDefinitionItems(definition) });
   });
 
-  app.patch(CuratorRoutes.collectionsByDefinitionId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.patch(CURATOR_ROUTES.collectionsByDefinitionId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, RouteParam.id));
+    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, ROUTE_PARAM.id));
     if (!definition) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
     const body = req.body as { name?: string; description?: string | null; game_ids?: string[] };
@@ -1606,43 +1634,43 @@ export function createCuratorApp(): Express {
     res.json({ ...toDefinitionResponse(definition), items: toDefinitionItems(definition) });
   });
 
-  app.put(CuratorRoutes.collectionsByDefinitionIdVisibility(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.collectionsByDefinitionIdVisibility(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, RouteParam.id));
+    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, ROUTE_PARAM.id));
     if (!definition) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
     const body = req.body as { visibility: string };
-    if (body.visibility !== CollectionVisibilities.private && body.visibility !== CollectionVisibilities.unlisted && body.visibility !== CollectionVisibilities.public) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.unknownVisibility });
+    if (body.visibility !== COLLECTION_VISIBILITIES.private && body.visibility !== COLLECTION_VISIBILITIES.unlisted && body.visibility !== COLLECTION_VISIBILITIES.public) {
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.unknownVisibility });
       return;
     }
     definition.visibility = body.visibility;
     res.json(toDefinitionResponse(definition));
   });
 
-  app.delete(CuratorRoutes.collectionsByDefinitionId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.collectionsByDefinitionId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const list = userDefinitions(sub);
-    const idx = list.findIndex((d) => d.definition_id === pathParam(req, RouteParam.id));
+    const idx = list.findIndex((d) => d.definition_id === pathParam(req, ROUTE_PARAM.id));
     if (idx < 0) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
-    list.splice(idx, 1);
+    list.splice(idx, SINGLE_RECORD);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(CuratorRoutes.collectionsByDefinitionIdFollow(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.collectionsByDefinitionIdFollow(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const definition = findDefinitionAnyOwner(pathParam(req, RouteParam.id));
-    if (!definition || definition.visibility === CollectionVisibilities.private) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+    const definition = findDefinitionAnyOwner(pathParam(req, ROUTE_PARAM.id));
+    if (!definition || definition.visibility === COLLECTION_VISIBILITIES.private) {
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
     if (definition.identity_sub === sub) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.cannotFollowOwnCollection });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.cannotFollowOwnCollection });
       return;
     }
     if (!collectionFollows.some((f) => f.follower === sub && f.definitionId === definition.definition_id)) {
@@ -1651,20 +1679,20 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.delete(CuratorRoutes.collectionsByDefinitionIdFollow(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.collectionsByDefinitionIdFollow(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const idx = collectionFollows.findIndex((f) => f.follower === sub && f.definitionId === pathParam(req, RouteParam.id));
+    const idx = collectionFollows.findIndex((f) => f.follower === sub && f.definitionId === pathParam(req, ROUTE_PARAM.id));
     if (idx >= 0) {
-      collectionFollows.splice(idx, 1);
+      collectionFollows.splice(idx, SINGLE_RECORD);
     }
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(CuratorRoutes.collectionsByDefinitionIdRuns(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.collectionsByDefinitionIdRuns(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, RouteParam.id));
+    const definition = userDefinitions(sub).find((d) => d.definition_id === pathParam(req, ROUTE_PARAM.id));
     if (!definition) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionDefinitionNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionDefinitionNotFound });
       return;
     }
 
@@ -1674,15 +1702,15 @@ export function createCuratorApp(): Express {
 
 
 
-  app.get(CuratorRoutes.publicCollectionsByShareSlug(`:${RouteParam.shareSlug}`), (req: Request, res: Response) => {
-    const shareSlug = pathParam(req, RouteParam.shareSlug);
+  app.get(CURATOR_ROUTES.publicCollectionsByShareSlug(`:${ROUTE_PARAM.shareSlug}`), (req: Request, res: Response) => {
+    const shareSlug = pathParam(req, ROUTE_PARAM.shareSlug);
     let found: DefinitionRecord | undefined;
     for (const list of definitions.values()) {
       found = list.find((d) => d.share_slug === shareSlug);
       if (found) break;
     }
-    if (!found || found.visibility === CollectionVisibilities.private) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.collectionNotFound });
+    if (!found || found.visibility === COLLECTION_VISIBILITIES.private) {
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.collectionNotFound });
       return;
     }
     res.json({
@@ -1696,7 +1724,7 @@ export function createCuratorApp(): Express {
 
 
 
-  app.post(CuratorRoutes.consoles, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.consoles, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const body = req.body as {
       name: string;
@@ -1719,29 +1747,29 @@ export function createCuratorApp(): Express {
       platform: body.platform,
       raw_capacity_gb:
         body.raw_capacity_gb ??
-        (body.platform === ConsolePlatforms.ps5
-          ? CuratorConsoleCapacityDefaultsGb.ps5
-          : body.platform === ConsolePlatforms.ps4
-            ? CuratorConsoleCapacityDefaultsGb.ps4
-            : CuratorConsoleCapacityDefaultsGb.unlistedPlatform),
+        (body.platform === CONSOLE_PLATFORMS.ps5
+          ? CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB.ps5
+          : body.platform === CONSOLE_PLATFORMS.ps4
+            ? CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB.ps4
+            : CURATOR_CONSOLE_CAPACITY_DEFAULTS_GB.unlistedPlatform),
       model: body.model ?? null,
-      update_buffer_gb: body.update_buffer_gb ?? 0,
+      update_buffer_gb: body.update_buffer_gb ?? NO_BUFFER_GB,
       routing_genres: body.routing_genres ?? [],
-      fill_order: body.fill_order ?? 0,
+      fill_order: body.fill_order ?? FILLED_FIRST,
     };
     userConsoles(sub).push(record);
     res.status(constants.HTTP_STATUS_CREATED).json({ ...toConsoleResponse(record), capacity_is_default: capacityIsDefault });
   });
 
-  app.get(CuratorRoutes.consoles, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.consoles, (req: Request, res: Response) => {
     res.json(userConsoles(subFromRequest(req)).map(toConsoleResponse));
   });
 
-  app.patch(CuratorRoutes.consolesByConsoleId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.patch(CURATOR_ROUTES.consolesByConsoleId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const record = findOwnedConsole(sub, pathParam(req, RouteParam.id));
+    const record = findOwnedConsole(sub, pathParam(req, ROUTE_PARAM.id));
     if (!record) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.consoleNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.consoleNotFound });
       return;
     }
     const body = req.body as Partial<Pick<ConsoleRecord, 'name' | 'raw_capacity_gb' | 'update_buffer_gb' | 'routing_genres' | 'fill_order'>>;
@@ -1749,15 +1777,15 @@ export function createCuratorApp(): Express {
     res.json(toConsoleResponse(record));
   });
 
-  app.delete(CuratorRoutes.consolesByConsoleId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.consolesByConsoleId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const list = userConsoles(sub);
-    const idx = list.findIndex((c) => c.console_id === pathParam(req, RouteParam.id));
+    const idx = list.findIndex((c) => c.console_id === pathParam(req, ROUTE_PARAM.id));
     if (idx < 0) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.consoleNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.consoleNotFound });
       return;
     }
-    const [removed] = list.splice(idx, 1);
+    const [removed] = list.splice(idx, SINGLE_RECORD);
     consoleInstalls.delete(removed.console_id);
     for (const device of userDevices(sub)) {
       if (device.console_id === removed.console_id) {
@@ -1767,11 +1795,11 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.consolesByConsoleIdInstallMap(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.consolesByConsoleIdInstallMap(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const consoleId = pathParam(req, RouteParam.id);
+    const consoleId = pathParam(req, ROUTE_PARAM.id);
     if (!findOwnedConsole(sub, consoleId)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.consoleNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.consoleNotFound });
       return;
     }
     res.json({
@@ -1785,11 +1813,11 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.put(CuratorRoutes.consolesByConsoleIdInstallsByGameId(`:${RouteParam.consoleId}`, `:${RouteParam.gameId}`), (req: Request, res: Response) => {
-    const consoleId = pathParam(req, RouteParam.consoleId);
-    const gameId = pathParam(req, RouteParam.gameId);
+  app.put(CURATOR_ROUTES.consolesByConsoleIdInstallsByGameId(`:${ROUTE_PARAM.consoleId}`, `:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
+    const consoleId = pathParam(req, ROUTE_PARAM.consoleId);
+    const gameId = pathParam(req, ROUTE_PARAM.gameId);
     if (!ownedConsoles(subFromRequest(req)).has(consoleId)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.consoleNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.consoleNotFound });
       return;
     }
 
@@ -1809,10 +1837,10 @@ export function createCuratorApp(): Express {
 
 
 
-  app.post(CuratorRoutes.storageDevices, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.storageDevices, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const body = req.body as { name: string; kind: string; capacity_gb: number; buffer_gb?: number; console_id?: string | null };
-    if (body.kind !== StorageKinds.m2 && body.kind !== StorageKinds.usb) {
+    if (body.kind !== STORAGE_KINDS.m2 && body.kind !== STORAGE_KINDS.usb) {
       res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: DEVICE_KIND_ERROR });
       return;
     }
@@ -1827,21 +1855,21 @@ export function createCuratorApp(): Express {
       name: body.name,
       kind: body.kind,
       capacity_gb: body.capacity_gb,
-      buffer_gb: body.buffer_gb ?? 0,
+      buffer_gb: body.buffer_gb ?? NO_BUFFER_GB,
     };
     userDevices(sub).push(record);
     res.status(constants.HTTP_STATUS_CREATED).json(toDeviceResponse(record));
   });
 
-  app.get(CuratorRoutes.storageDevices, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.storageDevices, (req: Request, res: Response) => {
     res.json(userDevices(subFromRequest(req)).map(toDeviceResponse));
   });
 
-  app.patch(CuratorRoutes.storageDevicesByDeviceId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.patch(CURATOR_ROUTES.storageDevicesByDeviceId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const record = findOwnedDevice(sub, pathParam(req, RouteParam.id));
+    const record = findOwnedDevice(sub, pathParam(req, ROUTE_PARAM.id));
     if (!record) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storageDeviceNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storageDeviceNotFound });
       return;
     }
     const body = req.body as Partial<Pick<StorageDeviceRecord, 'name' | 'capacity_gb' | 'buffer_gb'>>;
@@ -1849,51 +1877,51 @@ export function createCuratorApp(): Express {
     res.json(toDeviceResponse(record));
   });
 
-  app.delete(CuratorRoutes.storageDevicesByDeviceId(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.storageDevicesByDeviceId(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const list = userDevices(sub);
-    const idx = list.findIndex((d) => d.device_id === pathParam(req, RouteParam.id));
+    const idx = list.findIndex((d) => d.device_id === pathParam(req, ROUTE_PARAM.id));
     if (idx < 0) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storageDeviceNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storageDeviceNotFound });
       return;
     }
-    const [removed] = list.splice(idx, 1);
+    const [removed] = list.splice(idx, SINGLE_RECORD);
     deviceInstalls.delete(removed.device_id);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.put(CuratorRoutes.storageDevicesByDeviceIdAttachByConsoleId(`:${RouteParam.id}`, `:${RouteParam.consoleId}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.storageDevicesByDeviceIdAttachByConsoleId(`:${ROUTE_PARAM.id}`, `:${ROUTE_PARAM.consoleId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const record = findOwnedDevice(sub, pathParam(req, RouteParam.id));
+    const record = findOwnedDevice(sub, pathParam(req, ROUTE_PARAM.id));
     if (!record) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storageDeviceNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storageDeviceNotFound });
       return;
     }
-    if (!findOwnedConsole(sub, pathParam(req, RouteParam.consoleId))) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: `Unknown console_id '${pathParam(req, RouteParam.consoleId)}' for this user.` });
+    if (!findOwnedConsole(sub, pathParam(req, ROUTE_PARAM.consoleId))) {
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: `Unknown console_id '${pathParam(req, ROUTE_PARAM.consoleId)}' for this user.` });
       return;
     }
-    record.console_id = pathParam(req, RouteParam.consoleId);
+    record.console_id = pathParam(req, ROUTE_PARAM.consoleId);
     res.json(toDeviceResponse(record));
   });
 
-  app.delete(CuratorRoutes.storageDevicesByDeviceIdAttach(`:${RouteParam.id}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.storageDevicesByDeviceIdAttach(`:${ROUTE_PARAM.id}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const record = findOwnedDevice(sub, pathParam(req, RouteParam.id));
+    const record = findOwnedDevice(sub, pathParam(req, ROUTE_PARAM.id));
     if (!record) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storageDeviceNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storageDeviceNotFound });
       return;
     }
     record.console_id = null;
     res.json(toDeviceResponse(record));
   });
 
-  app.put(CuratorRoutes.storageDevicesByDeviceIdInstallsByGameId(`:${RouteParam.deviceId}`, `:${RouteParam.gameId}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.storageDevicesByDeviceIdInstallsByGameId(`:${ROUTE_PARAM.deviceId}`, `:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const deviceId = pathParam(req, RouteParam.deviceId);
-    const gameId = pathParam(req, RouteParam.gameId);
+    const deviceId = pathParam(req, ROUTE_PARAM.deviceId);
+    const gameId = pathParam(req, ROUTE_PARAM.gameId);
     if (!findOwnedDevice(sub, deviceId)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storageDeviceNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storageDeviceNotFound });
       return;
     }
     const body = req.body as { installed: boolean };
@@ -1910,11 +1938,11 @@ export function createCuratorApp(): Express {
     res.json({ device_id: deviceId, game_id: gameId, installed: body.installed });
   });
 
-  app.get(CuratorRoutes.library, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.library, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const hidden = hiddenFor(sub);
     const all = libraryGames.get(sub) ?? [];
-    const hiddenOnly = req.query[CuratorQueryParams.hidden] === LibraryHiddenFilters.only;
+    const hiddenOnly = req.query[CURATOR_QUERY_PARAMS.hidden] === LIBRARY_HIDDEN_FILTERS.only;
     const inView = all.filter((game) => hidden.has(game.game_id) === hiddenOnly);
     res.json({
       ...queryLibraryGames(inView, req),
@@ -1923,36 +1951,36 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.put(CuratorRoutes.libraryByGameIdHidden(`:${RouteParam.gameId}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.libraryByGameIdHidden(`:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const gameId = pathParam(req, RouteParam.gameId);
+    const gameId = pathParam(req, ROUTE_PARAM.gameId);
     if (!(libraryGames.get(sub) ?? []).some((game) => game.game_id === gameId)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.noLibraryEntry });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.noLibraryEntry });
       return;
     }
     hiddenFor(sub).add(gameId);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.delete(CuratorRoutes.libraryByGameIdHidden(`:${RouteParam.gameId}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.libraryByGameIdHidden(`:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    hiddenFor(sub).delete(pathParam(req, RouteParam.gameId));
+    hiddenFor(sub).delete(pathParam(req, ROUTE_PARAM.gameId));
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.mePsPlusRotation, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.mePsPlusRotation, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     if (!getUser(sub).psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     res.json(psPlusRotations.get(sub) ?? EMPTY_PS_PLUS_ROTATION);
   });
 
-  app.get(CuratorRoutes.mePsPlusRotationSummary, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.mePsPlusRotationSummary, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     if (!getUser(sub).psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     const rotation = psPlusRotations.get(sub) ?? EMPTY_PS_PLUS_ROTATION;
@@ -1963,15 +1991,15 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.get(CuratorRoutes.meFriendRequests, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meFriendRequests, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const user = getUser(sub);
     if (!user.psn) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinked });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinked });
       return;
     }
     if (!user.psnPreferences.harvest_identity) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.identityHarvestingDisabled });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.identityHarvestingDisabled });
       return;
     }
     const accepted = acceptedFriendRequests.get(sub) ?? [];
@@ -1982,55 +2010,55 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.put(CuratorRoutes.meFriendsByOnlineId(`:${RouteParam.onlineId}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.meFriendsByOnlineId(`:${ROUTE_PARAM.onlineId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const user = getUser(sub);
     if (!user.psnPreferences.allow_friend_writes) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.friendWritesNotPermitted });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.friendWritesNotPermitted });
       return;
     }
-    const onlineId = pathParam(req, RouteParam.onlineId);
+    const onlineId = pathParam(req, ROUTE_PARAM.onlineId);
     const pending = (receivedFriendRequests.get(sub) ?? []).some((request) => request.online_id === onlineId);
     if (!pending) {
-      res.status(constants.HTTP_STATUS_CONFLICT).json({ detail: CuratorDetails.noPendingRequest });
+      res.status(constants.HTTP_STATUS_CONFLICT).json({ detail: CURATOR_DETAILS.noPendingRequest });
       return;
     }
     acceptedFriendRequests.set(sub, [...(acceptedFriendRequests.get(sub) ?? []), onlineId]);
-    logAction(sub, AccountActions.friendAdded, onlineId);
+    logAction(sub, ACCOUNT_ACTIONS.friendAdded, onlineId);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(CuratorRoutes.meFriendRequestsByOnlineId(`:${RouteParam.onlineId}`), (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.meFriendRequestsByOnlineId(`:${ROUTE_PARAM.onlineId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     if (!getUser(sub).psnPreferences.allow_friend_writes) {
-      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.friendWritesNotPermitted });
+      res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.friendWritesNotPermitted });
       return;
     }
-    const onlineId = pathParam(req, RouteParam.onlineId);
+    const onlineId = pathParam(req, ROUTE_PARAM.onlineId);
     sentFriendRequests.set(sub, [...(sentFriendRequests.get(sub) ?? []), onlineId]);
-    logAction(sub, AccountActions.friendRequestSent, onlineId);
+    logAction(sub, ACCOUNT_ACTIONS.friendRequestSent, onlineId);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.libraryGenres, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.libraryGenres, (req: Request, res: Response) => {
     res.json({ genres: libraryGenres(libraryGames.get(subFromRequest(req)) ?? []) });
   });
 
-  app.get(CuratorRoutes.libraryManualCandidates, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.libraryManualCandidates, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const q = req.query[CuratorQueryParams.q];
+    const q = req.query[CURATOR_QUERY_PARAMS.q];
     if (typeof q !== 'string' || q.trim().length === 0) {
-      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CuratorDetails.queryRequired });
+      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CURATOR_DETAILS.queryRequired });
       return;
     }
     const term = q.toLowerCase();
-    const includeStore = req.query[CuratorQueryParams.includeStore] === String(true);
-    const limit = req.query[CuratorQueryParams.limit] ? parseInt(req.query[CuratorQueryParams.limit] as string, 10) : CuratorPageLimits.manualCandidates;
+    const includeStore = req.query[CURATOR_QUERY_PARAMS.includeStore] === String(true);
+    const limit = numericParameter(req.query[CURATOR_QUERY_PARAMS.limit], CURATOR_PAGE_LIMITS.manualCandidates);
 
     const owned = new Set((libraryGames.get(sub) ?? []).map((game) => game.game_id));
     const matching = CATALOG_GAMES.filter((game) => game.canonical_title.toLowerCase().includes(term));
     const addable = matching.filter((game) => !owned.has(game.game_id));
-    const catalog = addable.slice(0, limit).map(toCatalogSummary);
+    const catalog = addable.slice(FIRST_ITEM, limit).map(toCatalogSummary);
     const alreadyOwned = matching.length - addable.length;
 
     if ((catalog.length > 0 || alreadyOwned > 0) && !includeStore) {
@@ -2050,12 +2078,12 @@ export function createCuratorApp(): Express {
         store: [],
         already_owned: alreadyOwned,
         store_consulted: false,
-        store_unavailable: StoreUnavailableReasons.noPsnLink,
+        store_unavailable: STORE_UNAVAILABLE_REASONS.noPsnLink,
       });
       return;
     }
 
-    const hits = storeSearchHits.filter((hit) => hit.name.toLowerCase().includes(term)).slice(0, limit);
+    const hits = storeSearchHits.filter((hit) => hit.name.toLowerCase().includes(term)).slice(FIRST_ITEM, limit);
     res.json({
       catalog,
       store: hits.map((hit) => ({ ...hit, game_id: null })),
@@ -2065,12 +2093,12 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.post(CuratorRoutes.libraryManual, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.libraryManual, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const body = req.body as { game_id?: string; store_hit?: { query: string; id: string } };
     const storeHit = body.store_hit;
     if ((body.game_id === undefined) === (storeHit === undefined)) {
-      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CuratorDetails.manualAddNeedsOneIdentifier });
+      res.status(constants.HTTP_STATUS_UNPROCESSABLE_ENTITY).json({ detail: CURATOR_DETAILS.manualAddNeedsOneIdentifier });
       return;
     }
 
@@ -2080,7 +2108,7 @@ export function createCuratorApp(): Express {
 
     if (storeHit) {
       if (!getUser(sub).psn) {
-        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.psnNotLinkedForStoreSearch });
+        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.psnNotLinkedForStoreSearch });
         return;
       }
       const query = storeHit.query.toLowerCase();
@@ -2088,7 +2116,7 @@ export function createCuratorApp(): Express {
         (candidate) => candidate.id === storeHit.id,
       );
       if (!hit) {
-        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.storeHitNotInResults });
+        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.storeHitNotInResults });
         return;
       }
       gameId = admittedGameId(hit.id);
@@ -2097,7 +2125,7 @@ export function createCuratorApp(): Express {
     } else {
       const game = CATALOG_GAMES.find((candidate) => candidate.game_id === body.game_id);
       if (!game) {
-        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.unknownGame });
+        res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.unknownGame });
         return;
       }
       gameId = game.game_id;
@@ -2106,14 +2134,14 @@ export function createCuratorApp(): Express {
 
     const owned = libraryGames.get(sub) ?? [];
     const existing = owned.find((game) => game.game_id === gameId);
-    if (existing && existing.source !== LibraryEntrySources.manual) {
+    if (existing && existing.source !== LIBRARY_ENTRY_SOURCES.manual) {
       res.status(constants.HTTP_STATUS_CONFLICT).json({ detail: randomUUID() });
       return;
     }
     if (!existing) {
       owned.push(
         normalizeLibraryGames([
-          { game_id: gameId, title, rawg_enriched: false, opencritic_enriched: false, source: LibraryEntrySources.manual, platforms },
+          { game_id: gameId, title, rawg_enriched: false, opencritic_enriched: false, source: LIBRARY_ENTRY_SOURCES.manual, platforms },
         ])[0],
       );
       libraryGames.set(sub, owned);
@@ -2121,40 +2149,40 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.delete(CuratorRoutes.libraryManualByGameId(`:${RouteParam.gameId}`), (req: Request, res: Response) => {
+  app.delete(CURATOR_ROUTES.libraryManualByGameId(`:${ROUTE_PARAM.gameId}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const gameId = pathParam(req, RouteParam.gameId);
+    const gameId = pathParam(req, ROUTE_PARAM.gameId);
     const owned = libraryGames.get(sub) ?? [];
-    const index = owned.findIndex((game) => game.game_id === gameId && game.source === LibraryEntrySources.manual);
+    const index = owned.findIndex((game) => game.game_id === gameId && game.source === LIBRARY_ENTRY_SOURCES.manual);
     if (index < 0) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.noManualEntry });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.noManualEntry });
       return;
     }
-    owned.splice(index, 1);
+    owned.splice(index, SINGLE_RECORD);
     libraryGames.set(sub, owned);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.post(CuratorRoutes.libraryRefresh, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.libraryRefresh, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const runId = `lib-run-${Date.now()}`;
-    libraryRuns.set(runId, { sub, status: JobStatuses.queued, error: null, result_summary: null });
+    libraryRuns.set(runId, { sub, status: JOB_STATUSES.queued, error: null, result_summary: null });
 
     setTimeout(() => {
       const run = libraryRuns.get(runId);
       if (run) {
-        run.status = JobStatuses.running;
+        run.status = JOB_STATUSES.running;
       }
     }, e2eSettings.mockTimings.libraryRunStartsAfterMs);
 
     setTimeout(() => {
       const run = libraryRuns.get(runId);
       if (run) {
-        const outcome = nextLibraryOutcome.get(sub) ?? { status: JobStatuses.succeeded };
+        const outcome = nextLibraryOutcome.get(sub) ?? { status: JOB_STATUSES.succeeded };
         run.status = outcome.status;
         run.error = outcome.error ?? null;
         run.result_summary =
-          outcome.status === JobStatuses.succeeded
+          outcome.status === JOB_STATUSES.succeeded
             ? (outcome.result_summary ?? {
                 rawg_enriched_titles: [],
                 opencritic_enriched_titles: [],
@@ -2167,35 +2195,35 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_ACCEPTED).json({ run_id: runId });
   });
 
-  app.get(CuratorRoutes.libraryRefreshByRunId(`:${RouteParam.runId}`), (req: Request, res: Response) => {
-    const run = libraryRuns.get(pathParam(req, RouteParam.runId));
+  app.get(CURATOR_ROUTES.libraryRefreshByRunId(`:${ROUTE_PARAM.runId}`), (req: Request, res: Response) => {
+    const run = libraryRuns.get(pathParam(req, ROUTE_PARAM.runId));
     if (!run || run.sub !== subFromRequest(req)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.libraryRefreshRunNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.libraryRefreshRunNotFound });
       return;
     }
-    res.json({ run_id: pathParam(req, RouteParam.runId), status: run.status, error: run.error, result_summary: run.result_summary });
+    res.json({ run_id: pathParam(req, ROUTE_PARAM.runId), status: run.status, error: run.error, result_summary: run.result_summary });
   });
 
-  app.post(CuratorRoutes.enrichmentRuns, (req: Request, res: Response) => {
+  app.post(CURATOR_ROUTES.enrichmentRuns, (req: Request, res: Response) => {
     if (refusedForLackingAdmin(req, res)) {
       return;
     }
 
     const runId = `enrichment-run-${nextEnrichmentRunId++}`;
-    enrichmentRuns.set(runId, { run_id: runId, status: JobStatuses.queued, error: null, result_summary: null });
+    enrichmentRuns.set(runId, { run_id: runId, status: JOB_STATUSES.queued, error: null, result_summary: null });
     latestEnrichmentRunId = runId;
 
     setTimeout(() => {
       const run = enrichmentRuns.get(runId);
       if (run) {
-        run.status = JobStatuses.running;
+        run.status = JOB_STATUSES.running;
       }
-    }, ENRICHMENT_RUN_LEAVES_THE_QUEUE_AFTER_MS);
+    }, e2eSettings.mockTimings.enrichmentRunLeavesQueueAfterMs);
 
     setTimeout(() => {
       const run = enrichmentRuns.get(runId);
       if (run) {
-        const outcome = nextEnrichmentOutcome ?? { status: JobStatuses.succeeded as EnrichmentRunTerminalStatus };
+        const outcome = nextEnrichmentOutcome ?? { status: JOB_STATUSES.succeeded as EnrichmentRunTerminalStatus };
         run.status = outcome.status;
         run.error = outcome.error ?? null;
         run.result_summary = outcome.result_summary ?? null;
@@ -2205,55 +2233,55 @@ export function createCuratorApp(): Express {
     res.status(constants.HTTP_STATUS_ACCEPTED).json({ run_id: runId });
   });
 
-  app.get(CuratorRoutes.enrichmentRunsLatest, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.enrichmentRunsLatest, (req: Request, res: Response) => {
     if (refusedForLackingAdmin(req, res)) {
       return;
     }
 
     const run = latestEnrichmentRunId === null ? undefined : enrichmentRuns.get(latestEnrichmentRunId);
     if (!run) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.noEnrichmentRunQueued });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.noEnrichmentRunQueued });
       return;
     }
     res.json(run);
   });
 
-  app.get(CuratorRoutes.enrichmentRunsByRunId(`:${RouteParam.runId}`), (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.enrichmentRunsByRunId(`:${ROUTE_PARAM.runId}`), (req: Request, res: Response) => {
     if (refusedForLackingAdmin(req, res)) {
       return;
     }
 
-    const run = enrichmentRuns.get(pathParam(req, RouteParam.runId));
+    const run = enrichmentRuns.get(pathParam(req, ROUTE_PARAM.runId));
     if (!run) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.enrichmentRunNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.enrichmentRunNotFound });
       return;
     }
     res.json(run);
   });
 
-  app.get(CuratorRoutes.meProfileSettings, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meProfileSettings, (req: Request, res: Response) => {
     res.json(settingsFor(subFromRequest(req)));
   });
 
-  app.get(CuratorRoutes.meProfileLinkSites, (_req: Request, res: Response) => {
-    res.json(PROFILE_LINK_SITES.map((site) => ({ site_key: site.site_key, display_name: site.display_name })));
+  app.get(CURATOR_ROUTES.meProfileLinkSites, (_req: Request, res: Response) => {
+    res.json(LINKABLE_PROFILE_SITES.map((site) => ({ site_key: site.site_key, display_name: site.display_name })));
   });
 
-  app.get(CuratorRoutes.meProfileLinks, (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.meProfileLinks, (req: Request, res: Response) => {
     res.json(profileLinksFor(subFromRequest(req)));
   });
 
-  app.put(CuratorRoutes.meProfileLinksBySiteKey(`:${RouteParam.site_key}`), (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.meProfileLinksBySiteKey(`:${ROUTE_PARAM.site_key}`), (req: Request, res: Response) => {
     const sub = subFromRequest(req);
-    const siteKey = pathParam(req, RouteParam.site_key);
-    const site = PROFILE_LINK_SITES.find((s) => s.site_key === siteKey);
+    const siteKey = pathParam(req, ROUTE_PARAM.site_key);
+    const site = LINKABLE_PROFILE_SITES.find((s) => s.site_key === siteKey);
     if (!site) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.unknownSite });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.unknownSite });
       return;
     }
     const handle = (req.body as { handle?: string }).handle?.trim() ?? null;
     if (handle === null || !PROFILE_LINK_HANDLE_PATTERN.test(handle)) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.invalidHandle });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.invalidHandle });
       return;
     }
     const handles = profileLinkHandles.get(sub) ?? new Map<string, string>();
@@ -2267,12 +2295,12 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.delete(CuratorRoutes.meProfileLinksBySiteKey(`:${RouteParam.site_key}`), (req: Request, res: Response) => {
-    profileLinkHandles.get(subFromRequest(req))?.delete(pathParam(req, RouteParam.site_key));
+  app.delete(CURATOR_ROUTES.meProfileLinksBySiteKey(`:${ROUTE_PARAM.site_key}`), (req: Request, res: Response) => {
+    profileLinkHandles.get(subFromRequest(req))?.delete(pathParam(req, ROUTE_PARAM.site_key));
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.put(CuratorRoutes.meProfileSettings, (req: Request, res: Response) => {
+  app.put(CURATOR_ROUTES.meProfileSettings, (req: Request, res: Response) => {
     const sub = subFromRequest(req);
     const body = req.body as Partial<ProfileSettings>;
     const next: ProfileSettings = { ...DEFAULT_PROFILE_SETTINGS, ...body };
@@ -2280,12 +2308,12 @@ export function createCuratorApp(): Express {
     res.json(next);
   });
 
-  app.get(CuratorRoutes.usersBySubProfile(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.get(CURATOR_ROUTES.usersBySubProfile(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     const viewer = subFromRequest(req);
     const targetUser = findUser(target);
     if (!targetUser) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return;
     }
 
@@ -2320,7 +2348,7 @@ export function createCuratorApp(): Express {
 
     const libraryCount = libraryVisible ? (libraryGames.get(target) ?? []).length : null;
     const collectionsCount = collectionsVisible
-      ? userDefinitions(target).filter((d) => viewerIsOwner || d.visibility === CollectionVisibilities.public).length
+      ? userDefinitions(target).filter((d) => viewerIsOwner || d.visibility === COLLECTION_VISIBILITIES.public).length
       : null;
 
     res.json({
@@ -2347,43 +2375,43 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.post(CuratorRoutes.usersBySubFollow(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.post(CURATOR_ROUTES.usersBySubFollow(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     const viewer = subFromRequest(req);
     if (!findUser(target)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return;
     }
     if (target === viewer) {
-      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CuratorDetails.cannotFollowYourself });
+      res.status(constants.HTTP_STATUS_BAD_REQUEST).json({ detail: CURATOR_DETAILS.cannotFollowYourself });
       return;
     }
     if (!isFollowing(viewer, target)) {
       followEdges.push({ follower: viewer, followed: target, followedAt: new Date().toISOString() });
     }
-    logAction(viewer, AccountActions.followed, target);
+    logAction(viewer, ACCOUNT_ACTIONS.followed, target);
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.delete(CuratorRoutes.usersBySubFollow(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.delete(CURATOR_ROUTES.usersBySubFollow(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     const viewer = subFromRequest(req);
     const idx = followEdges.findIndex((e) => e.follower === viewer && e.followed === target);
     if (idx >= 0) {
-      followEdges.splice(idx, 1);
-      logAction(viewer, AccountActions.unfollowed, target);
+      followEdges.splice(idx, SINGLE_RECORD);
+      logAction(viewer, ACCOUNT_ACTIONS.unfollowed, target);
     }
     res.status(constants.HTTP_STATUS_NO_CONTENT).end();
   });
 
-  app.get(CuratorRoutes.usersBySubFollowers(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.get(CURATOR_ROUTES.usersBySubFollowers(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     if (!findUser(target)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return;
     }
-    const limit = req.query[CuratorQueryParams.limit] ? parseInt(req.query[CuratorQueryParams.limit] as string, 10) : CuratorPageLimits.followList;
-    const offset = req.query[CuratorQueryParams.offset] ? parseInt(req.query[CuratorQueryParams.offset] as string, 10) : 0;
+    const limit = numericParameter(req.query[CURATOR_QUERY_PARAMS.limit], CURATOR_PAGE_LIMITS.followList);
+    const offset = numericParameter(req.query[CURATOR_QUERY_PARAMS.offset], NO_OFFSET);
     const all = listFollowers(target);
     const page = all.slice(offset, offset + limit);
     res.json({
@@ -2399,14 +2427,14 @@ export function createCuratorApp(): Express {
     });
   });
 
-  app.get(CuratorRoutes.usersBySubFollowing(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.get(CURATOR_ROUTES.usersBySubFollowing(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     if (!findUser(target)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return;
     }
-    const limit = req.query[CuratorQueryParams.limit] ? parseInt(req.query[CuratorQueryParams.limit] as string, 10) : CuratorPageLimits.followList;
-    const offset = req.query[CuratorQueryParams.offset] ? parseInt(req.query[CuratorQueryParams.offset] as string, 10) : 0;
+    const limit = numericParameter(req.query[CURATOR_QUERY_PARAMS.limit], CURATOR_PAGE_LIMITS.followList);
+    const offset = numericParameter(req.query[CURATOR_QUERY_PARAMS.offset], NO_OFFSET);
     const all = listFollowing(target);
     const page = all.slice(offset, offset + limit);
     res.json({
@@ -2423,47 +2451,47 @@ export function createCuratorApp(): Express {
   });
 
   function libraryVisibilityGate(req: Request, res: Response): boolean {
-    const target = pathParam(req, RouteParam.sub);
+    const target = pathParam(req, ROUTE_PARAM.sub);
     const viewer = subFromRequest(req);
     if (!findUser(target)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return true;
     }
     if (target !== viewer) {
       const settings = settingsFor(target);
       if (!(settings.is_public && settings.show_library)) {
-        res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.profileSectionNotPublic });
+        res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.profileSectionNotPublic });
         return true;
       }
     }
     return false;
   }
 
-  app.get(CuratorRoutes.usersBySubLibrary(`:${RouteParam.sub}`), (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.usersBySubLibrary(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
     if (libraryVisibilityGate(req, res)) {
       return;
     }
-    res.json(queryLibraryGames(libraryGames.get(pathParam(req, RouteParam.sub)) ?? [], req));
+    res.json(queryLibraryGames(libraryGames.get(pathParam(req, ROUTE_PARAM.sub)) ?? [], req));
   });
 
-  app.get(CuratorRoutes.usersBySubLibraryGenres(`:${RouteParam.sub}`), (req: Request, res: Response) => {
+  app.get(CURATOR_ROUTES.usersBySubLibraryGenres(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
     if (libraryVisibilityGate(req, res)) {
       return;
     }
-    res.json({ genres: libraryGenres(libraryGames.get(pathParam(req, RouteParam.sub)) ?? []) });
+    res.json({ genres: libraryGenres(libraryGames.get(pathParam(req, ROUTE_PARAM.sub)) ?? []) });
   });
 
-  app.get(CuratorRoutes.usersBySubCollections(`:${RouteParam.sub}`), (req: Request, res: Response) => {
-    const target = pathParam(req, RouteParam.sub);
+  app.get(CURATOR_ROUTES.usersBySubCollections(`:${ROUTE_PARAM.sub}`), (req: Request, res: Response) => {
+    const target = pathParam(req, ROUTE_PARAM.sub);
     const viewer = subFromRequest(req);
     if (!findUser(target)) {
-      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CuratorDetails.userNotFound });
+      res.status(constants.HTTP_STATUS_NOT_FOUND).json({ detail: CURATOR_DETAILS.userNotFound });
       return;
     }
     if (target !== viewer) {
       const settings = settingsFor(target);
       if (!(settings.is_public && settings.show_collections)) {
-        res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CuratorDetails.profileSectionNotPublic });
+        res.status(constants.HTTP_STATUS_FORBIDDEN).json({ detail: CURATOR_DETAILS.profileSectionNotPublic });
         return;
       }
     }

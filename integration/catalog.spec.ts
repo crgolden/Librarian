@@ -1,15 +1,15 @@
 import { constants } from 'node:http2';
-import { newText, randomIntBetween } from '@crgolden/modules/testing';
+import { newPositiveBelow, newText } from '@crgolden/modules/testing';
 import { test, expect, newCatalogGame } from '../e2e/fixtures.js';
-import { HtmlMarkup, SitemapMarkup } from '../e2e/markup-constants';
+import { HTML_MARKUP, SITEMAP_MARKUP } from '../e2e/markup-constants';
 import { PRIVATE_PREFIXES, ROBOTS_DISALLOW, ROBOTS_PATH, SITEMAP_PATH } from '../src/bff/sitemap-contract';
-import { AppUrls, catalogGameUrl } from '../src/app/app-paths';
-import { CATALOG_PAGE_SIZE, CatalogQueryParams } from '../src/catalog/catalog.query';
-import { MetaNames, MetaProperties } from '../src/shared/seo-contract';
-import { PageTitles } from '../src/shared/page-title';
+import { APP_URLS, catalogGameUrl } from '../src/app/app-paths';
+import { CATALOG_PAGE_SIZE, CATALOG_QUERY_PARAMS } from '../src/catalog/catalog.query';
+import { META_NAMES, META_PROPERTIES } from '../src/shared/seo-contract';
+import { PAGE_TITLES } from '../src/shared/page-title';
 
 function gamesSpanningTwoPages() {
-  return Array.from({ length: CATALOG_PAGE_SIZE + randomIntBetween(1, CATALOG_PAGE_SIZE) }, newCatalogGame);
+  return Array.from({ length: CATALOG_PAGE_SIZE + newPositiveBelow(CATALOG_PAGE_SIZE) }, newCatalogGame);
 }
 
 test.describe('Catalog server rendering', () => {
@@ -35,7 +35,7 @@ test.describe('Catalog server rendering', () => {
     const game = newCatalogGame();
     await store.seedCatalogGames([game]);
 
-    const response = await request.get(AppUrls.catalog);
+    const response = await request.get(APP_URLS.catalog);
 
     expect(response.status()).toBe(constants.HTTP_STATUS_OK);
     expect(await response.text()).toContain(game.canonical_title);
@@ -48,11 +48,11 @@ test.describe('Catalog server rendering', () => {
     const titlesInListOrder = games.map((game) => game.canonical_title).sort((left, right) => left.localeCompare(right));
     const lastPage = Math.ceil(games.length / CATALOG_PAGE_SIZE);
     const lastPageQuery = new URLSearchParams({
-      [CatalogQueryParams.page]: String(lastPage),
-      [CatalogQueryParams.pageSize]: String(CATALOG_PAGE_SIZE),
+      [CATALOG_QUERY_PARAMS.page]: String(lastPage),
+      [CATALOG_QUERY_PARAMS.pageSize]: String(CATALOG_PAGE_SIZE),
     });
 
-    const body = await (await request.get(`${AppUrls.catalog}?${lastPageQuery.toString()}`)).text();
+    const body = await (await request.get(`${APP_URLS.catalog}?${lastPageQuery.toString()}`)).text();
 
     expect(body).toContain(titlesInListOrder[CATALOG_PAGE_SIZE]);
     expect(body).not.toContain(titlesInListOrder[0]);
@@ -68,11 +68,11 @@ test.describe('Catalog server rendering', () => {
 
     const body = await (await request.get(catalogGameUrl(game.game_id))).text();
 
-    expect(body).toContain(`${HtmlMarkup.titleOpen}${game.canonical_title}`);
-    expect(body).not.toContain(`${HtmlMarkup.titleOpen}${PageTitles.game}${HtmlMarkup.titleClose}`);
-    expect(body).toContain(`property="${MetaProperties.ogTitle}"`);
-    expect(body).toContain(`property="${MetaProperties.ogDescription}"`);
-    expect(body).toMatch(new RegExp(`<meta name="${MetaNames.description}" content="[^"]*${game.canonical_title}`));
+    expect(body).toContain(`${HTML_MARKUP.titleOpen}${game.canonical_title}`);
+    expect(body).not.toContain(`${HTML_MARKUP.titleOpen}${PAGE_TITLES.game}${HTML_MARKUP.titleClose}`);
+    expect(body).toContain(`property="${META_PROPERTIES.ogTitle}"`);
+    expect(body).toContain(`property="${META_PROPERTIES.ogDescription}"`);
+    expect(body).toMatch(new RegExp(`<meta name="${META_NAMES.description}" content="[^"]*${game.canonical_title}`));
   });
 });
 
@@ -86,10 +86,10 @@ test.describe('Sitemap and robots', () => {
     const xml = await response.text();
 
     expect(response.status()).toBe(constants.HTTP_STATUS_OK);
-    expect(xml).toContain(SitemapMarkup.locOpen);
-    expect(xml).toContain(`${catalogGameUrl(game.game_id)}${SitemapMarkup.locClose}`);
-    expect(xml).toContain(`${AppUrls.faq}${SitemapMarkup.locClose}`);
-    expect(xml).not.toContain(`${AppUrls.library}${SitemapMarkup.locClose}`);
+    expect(xml).toContain(SITEMAP_MARKUP.locOpen);
+    expect(xml).toContain(`${catalogGameUrl(game.game_id)}${SITEMAP_MARKUP.locClose}`);
+    expect(xml).toContain(`${APP_URLS.faq}${SITEMAP_MARKUP.locClose}`);
+    expect(xml).not.toContain(`${APP_URLS.library}${SITEMAP_MARKUP.locClose}`);
   });
 
   test('robots.txt advertises the sitemap and blocks the signed-in areas', async ({ request }) => {

@@ -1,4 +1,4 @@
-export const PlaywrightConstants = {
+export const PLAYWRIGHT_CONSTANTS = {
   pageEvents: {
     download: 'download',
   },

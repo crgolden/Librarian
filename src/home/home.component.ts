@@ -10,7 +10,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBookmark, lucideCalendarDays, lucideDownload, lucideLayers } from '@ng-icons/lucide';
 import { AuthService } from '../auth/auth.service';
 import { HomeSummary } from './home.resolver';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
   BROWSE_CATALOG_LABEL,
   COLLECTION_ENTRIES_TERM,
@@ -23,7 +23,7 @@ import {
   TOTALS_UNAVAILABLE_MESSAGE,
   UNLINKED_NOTICE,
 } from './home.messages';
-import { NavLabels, PageTitles } from '../shared/page-title';
+import { NAV_LABELS, PAGE_TITLES } from '../shared/page-title';
 import { CatalogMetaDirective, StampLabelDirective } from '../shared/primitives/typography';
 
 export interface HomeAction {
@@ -31,10 +31,12 @@ export interface HomeAction {
   label: string;
 }
 
-const MY_LIBRARY: HomeAction = { path: AppUrls.library, label: MY_LIBRARY_LABEL };
-const BROWSE_CATALOG: HomeAction = { path: AppUrls.catalog, label: BROWSE_CATALOG_LABEL };
-const COLLECTIONS: HomeAction = { path: AppUrls.collections, label: PageTitles.collections };
-const MANAGE_PSN_LINK: HomeAction = { path: AppUrls.account, label: MANAGE_PSN_LINK_LABEL };
+const MY_LIBRARY: HomeAction = { path: APP_URLS.library, label: MY_LIBRARY_LABEL };
+const BROWSE_CATALOG: HomeAction = { path: APP_URLS.catalog, label: BROWSE_CATALOG_LABEL };
+const COLLECTIONS: HomeAction = { path: APP_URLS.collections, label: PAGE_TITLES.collections };
+const MANAGE_PSN_LINK: HomeAction = { path: APP_URLS.account, label: MANAGE_PSN_LINK_LABEL };
+
+const TEMPLATE_URL = './home.component.html';
 
 @Component({
   selector: 'app-home',
@@ -48,7 +50,7 @@ const MANAGE_PSN_LINK: HomeAction = { path: AppUrls.account, label: MANAGE_PSN_L
     CatalogMetaDirective,
     StampLabelDirective,
   ],
-  templateUrl: './home.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
     provideIcons({
@@ -64,11 +66,11 @@ export class HomeComponent implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly summary = signal<HomeSummary | null>(null);
   protected readonly signInPrompt = SIGN_IN_PROMPT;
-  protected readonly signInLabel = NavLabels.signIn;
+  protected readonly signInLabel = NAV_LABELS.signIn;
   protected readonly pitchHeading = PITCH_HEADING;
   protected readonly librarySummaryHeading = LIBRARY_SUMMARY_HEADING;
   protected readonly libraryTotalTerm = LIBRARY_TOTAL_TERM;
-  protected readonly collectionsTerm = PageTitles.collections;
+  protected readonly collectionsTerm = PAGE_TITLES.collections;
   protected readonly collectionEntriesTerm = COLLECTION_ENTRIES_TERM;
   protected readonly unlinkedNotice = UNLINKED_NOTICE;
   protected readonly totalsUnavailableMessage = TOTALS_UNAVAILABLE_MESSAGE;
@@ -82,6 +84,6 @@ export class HomeComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.summary.set(this.route.snapshot.data[RouteDataKeys.summary] as HomeSummary | null);
+    this.summary.set(this.route.snapshot.data[ROUTE_DATA_KEYS.summary] as HomeSummary | null);
   }
 }

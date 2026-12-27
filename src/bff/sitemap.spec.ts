@@ -7,23 +7,26 @@ import {
   CACHE_TTL_MS,
   PAGE_SIZE,
   SITEMAP_BUILD_FAILED_LOG,
-  SITEMAP_CONTENT_TYPE,
   STATIC_PATHS,
   createSitemapHandler,
   resetSitemapCache,
   robotsHandler,
 } from './sitemap';
 import { PRIVATE_PREFIXES, ROBOTS_DISALLOW, ROBOTS_SITEMAP, SITEMAP_PATH } from './sitemap-contract';
-import { BffSettingKeys, InvalidSettingError } from './settings';
+import { BFF_SETTING_KEYS, InvalidSettingError } from './settings';
+import { CONTENT_TYPES } from '../shared/content-types';
 import { routes } from '../app/app.routes';
 import { authGuard } from '../app/auth.guard';
 import { catalogGameUrl } from '../app/app-paths';
-import { UrlSchemes } from '../testing/url-constants';
+import { URL_SCHEMES } from '../testing/url-constants';
+import { newText } from '@crgolden/modules/testing';
+
+const UNSENT_STATUS = 0;
+
+const SINGLE_GAME = 1;
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const sitemapHandler = createSitemapHandler({ logger });
-
-const REQUEST_PROTOCOL = UrlSchemes.https;
 
 interface Captured {
   status: number;
@@ -32,7 +35,7 @@ interface Captured {
 }
 
 function fakeResponse(): { res: Response; captured: Captured } {
-  const captured: Captured = { status: 0, type: '', body: '' };
+  const captured: Captured = { status: UNSENT_STATUS, type: newText(), body: newText() };
   const res = {
     status(code: number) {
       captured.status = code;
@@ -52,7 +55,7 @@ function fakeResponse(): { res: Response; captured: Captured } {
 
 const newHost = (): string => `${randomUUID()}.test`;
 
-const originOf = (host: string): string => `${REQUEST_PROTOCOL}://${host}`;
+const originOf = (host: string): string => `${URL_SCHEMES.https}://${host}`;
 
 const loc = (url: string): string => `<loc>${url}</loc>`;
 
@@ -62,7 +65,7 @@ const defaultHost = newHost();
 
 function fakeRequest(headers: Record<string, string> = { host: defaultHost }): Request {
   return {
-    protocol: REQUEST_PROTOCOL,
+    protocol: URL_SCHEMES.https,
     get: (name: string) => headers[name.toLowerCase()],
   } as unknown as Request;
 }
@@ -86,23 +89,22 @@ async function askOncePerHost(hosts: readonly string[]): Promise<void> {
 const isGuarded = (path: string | undefined): boolean =>
   (routes.find((route) => route.path === path)?.canActivate ?? []).includes(authGuard);
 
-const signedInPaths = routes
-  .filter((route) => isGuarded(route.path) || (typeof route.redirectTo === 'string' && isGuarded(route.redirectTo)))
+const signedInPaths = routes.filter((route) => isGuarded(route.path) || (typeof route.redirectTo === 'string' && isGuarded(route.redirectTo)))
   .map((route) => `/${route.path}/`);
 
 describe('sitemapHandler', () => {
   beforeEach(() => {
     resetSitemapCache();
     logger.error.mockClear();
-    process.env[BffSettingKeys.CuratorApiAddress] = `${originOf(newHost())}/${randomUUID()}`;
-    delete process.env[BffSettingKeys.PublicBaseUrl];
+    process.env[BFF_SETTING_KEYS.CuratorApiAddress] = `${originOf(newHost())}/${randomUUID()}`;
+    delete process.env[BFF_SETTING_KEYS.PublicBaseUrl];
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
-    delete process.env[BffSettingKeys.CuratorApiAddress];
-    delete process.env[BffSettingKeys.PublicBaseUrl];
+    delete process.env[BFF_SETTING_KEYS.CuratorApiAddress];
+    delete process.env[BFF_SETTING_KEYS.PublicBaseUrl];
   });
 
   it('lists the static pages and every catalog game as an absolute url', async () => {
@@ -113,7 +115,7 @@ describe('sitemapHandler', () => {
     await sitemapHandler(fakeRequest(), res);
 
     expect(captured.status).toBe(HttpStatusCode.Ok);
-    expect(captured.type).toBe(SITEMAP_CONTENT_TYPE);
+    expect(captured.type).toBe(CONTENT_TYPES.xml);
     const expectedLocs = [
       ...STATIC_PATHS.map((path) => loc(`${originOf(defaultHost)}${path}`)),
       ...gameIds.map((gameId) => gameLoc(originOf(defaultHost), gameId)),
@@ -138,20 +140,20 @@ describe('sitemapHandler', () => {
   });
 
   it('serves the cached document instead of re-querying the catalog', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], 1));
+    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], SINGLE_GAME));
     vi.stubGlobal('fetch', fetchMock);
 
     await sitemapHandler(fakeRequest(), fakeResponse().res);
     await sitemapHandler(fakeRequest(), fakeResponse().res);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('caches per origin, so two hosts do not evict each other and pay for the catalog twice', async () => {
     const gameId = randomUUID();
     const hosts = [newHost(), newHost()];
     const [firstHost] = hosts;
-    const fetchMock = vi.fn().mockResolvedValue(catalogPage([gameId], 1));
+    const fetchMock = vi.fn().mockResolvedValue(catalogPage([gameId], SINGLE_GAME));
     vi.stubGlobal('fetch', fetchMock);
 
     await askOncePerHost(hosts);
@@ -163,7 +165,7 @@ describe('sitemapHandler', () => {
   });
 
   it('caps the number of origins it keeps, so a varied host header cannot grow the cache without limit', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], 1));
+    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], SINGLE_GAME));
     vi.stubGlobal('fetch', fetchMock);
 
     await askOncePerHost(overflowingHosts);
@@ -173,7 +175,7 @@ describe('sitemapHandler', () => {
   });
 
   it('evicts the oldest origin rather than the newest, so the host asking now is not the one that pays again', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], 1));
+    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], SINGLE_GAME));
     vi.stubGlobal('fetch', fetchMock);
 
     await askOncePerHost(overflowingHosts);
@@ -183,7 +185,7 @@ describe('sitemapHandler', () => {
   });
 
   it('keeps a document until its time to live runs out, because each rebuild walks the whole catalog at the api', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], 1));
+    const fetchMock = vi.fn().mockResolvedValue(catalogPage([randomUUID()], SINGLE_GAME));
     vi.stubGlobal('fetch', fetchMock);
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -191,14 +193,14 @@ describe('sitemapHandler', () => {
     vi.advanceTimersByTime(CACHE_TTL_MS - 1);
     await sitemapHandler(fakeRequest(), fakeResponse().res);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('falls back to the last good document when the catalog goes down', async () => {
     const gameId = randomUUID();
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(catalogPage([gameId], 1))
+      .mockResolvedValueOnce(catalogPage([gameId], SINGLE_GAME))
       .mockRejectedValue(new Error(randomUUID()));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -224,19 +226,19 @@ describe('sitemapHandler', () => {
   });
 
   it('throws rather than answering when CuratorApiAddress is unset', async () => {
-    delete process.env[BffSettingKeys.CuratorApiAddress];
+    delete process.env[BFF_SETTING_KEYS.CuratorApiAddress];
     const { res } = fakeResponse();
 
     await expect(sitemapHandler(fakeRequest(), res)).rejects.toThrow(
-      new InvalidSettingError(BffSettingKeys.CuratorApiAddress),
+      new InvalidSettingError(BFF_SETTING_KEYS.CuratorApiAddress),
     );
   });
 
   it('prefers the configured public base url over the request host', async () => {
     const gameId = randomUUID();
     const publicOrigin = originOf(newHost());
-    process.env[BffSettingKeys.PublicBaseUrl] = `${publicOrigin}/`;
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([gameId], 1)));
+    process.env[BFF_SETTING_KEYS.PublicBaseUrl] = `${publicOrigin}/`;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([gameId], SINGLE_GAME)));
     const { res, captured } = fakeResponse();
 
     await sitemapHandler(fakeRequest(), res);
@@ -245,7 +247,7 @@ describe('sitemapHandler', () => {
   });
 
   it('keeps the signed-in areas out of the document it publishes', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([randomUUID()], 1)));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([randomUUID()], SINGLE_GAME)));
     const { res, captured } = fakeResponse();
 
     await sitemapHandler(fakeRequest(), res);
@@ -257,7 +259,7 @@ describe('sitemapHandler', () => {
   it('escapes xml-significant characters in a game id', async () => {
     const before = randomUUID();
     const after = randomUUID();
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([`${before}&${after}`], 1)));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(catalogPage([`${before}&${after}`], SINGLE_GAME)));
     const { res, captured } = fakeResponse();
 
     await sitemapHandler(fakeRequest(), res);
@@ -269,7 +271,7 @@ describe('sitemapHandler', () => {
 
 describe('robotsHandler', () => {
   afterEach(() => {
-    delete process.env[BffSettingKeys.PublicBaseUrl];
+    delete process.env[BFF_SETTING_KEYS.PublicBaseUrl];
   });
 
   it('points crawlers at the sitemap and keeps the private areas out', () => {

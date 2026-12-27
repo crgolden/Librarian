@@ -9,9 +9,7 @@ import {
   CATALOG_PAGE_SIZE_CEILING,
   CATALOG_PAGE_SIZE_KEY,
   CATALOG_SORT_OPTIONS,
-  CENTS_PER_DOLLAR,
   CatalogComponent,
-  DEFAULT_CATALOG_KIND,
   USD,
   priceLine,
 } from './catalog.component';
@@ -22,20 +20,40 @@ import {
   CatalogGamesResponse,
   CatalogKind,
   CatalogPriceResponse,
-  CatalogSortFields,
-  ContentKinds,
+  CATALOG_SORT_FIELDS,
+  CONTENT_KINDS,
   GameSummaryResponse,
-  SortDirections,
+  SORT_DIRECTIONS,
 } from '../curator/curator.models';
-import { CuratorApi, CuratorQueryParams } from '../curator/curator-api';
+import { CURATOR_API, CURATOR_QUERY_PARAMS } from '../curator/curator-api';
 import { ANY_OPTION_LABEL, CATALOG_EMPTY_MESSAGE, CATALOG_LOAD_ERROR, EMPTY_PAGE_RANGE } from './catalog.messages';
-import { LinkRelTokens } from '../testing/html-constants';
+import { LINK_REL_TOKENS } from '../testing/html-constants';
 import { contentKindLabel } from './content-kind-labels';
 import { catalogSortValue } from './catalog-sort';
-import { CatalogQueryParams } from './catalog.query';
+import { CATALOG_QUERY_PARAMS } from './catalog.query';
 import { CATALOG_GENRE_CONTROL_ID, CATALOG_KIND_CONTROL_ID, CATALOG_SORT_CONTROL_ID } from './catalog-ids';
-import { AppPaths } from '../app/app-paths';
-import { newHttpsAddress, newId, newPercent, newText, newUtcInstant, randomIntBetween } from '@crgolden/modules/testing';
+import { APP_PATHS } from '../app/app-paths';
+import {
+  newCount,
+  newHttpsAddress,
+  newId,
+  newMiddlePageOf,
+  newMinuteOrSecond,
+  newPagesWithAMiddleBelow,
+  newPercent,
+  newPositiveBelow,
+  newText,
+  newUtcInstant,
+  randomIntBetween,
+} from '@crgolden/modules/testing';
+
+const NO_TITLES = 0;
+
+const SINGLE_TITLE = 1;
+
+const FIRST_OFFSET = 0;
+
+const FIRST_PAGE = 1;
 
 const GAME_ID = newId();
 const OTHER_GAME_ID = newId();
@@ -44,9 +62,9 @@ const OTHER_GAME_TITLE = newText();
 const SEARCH_TERM = newText();
 const FRANCHISE = newText();
 const GENRE = newText();
-const MULTI_PAGE_COUNT = randomIntBetween(4, 8);
-const MULTI_PAGE_TOTAL = CATALOG_PAGE_SIZE * (MULTI_PAGE_COUNT - 1) + randomIntBetween(1, CATALOG_PAGE_SIZE);
-const LATER_PAGE_NUMBER = randomIntBetween(2, MULTI_PAGE_COUNT);
+const MULTI_PAGE_COUNT = newPagesWithAMiddleBelow(CATALOG_PAGE_SIZE) + 1;
+const MULTI_PAGE_TOTAL = CATALOG_PAGE_SIZE * (MULTI_PAGE_COUNT - 1) + newPositiveBelow(CATALOG_PAGE_SIZE);
+const LATER_PAGE_NUMBER = newMiddlePageOf(MULTI_PAGE_COUNT);
 const LATER_PAGE = String(LATER_PAGE_NUMBER);
 
 function offsetOfPage(page: number): number {
@@ -90,7 +108,7 @@ function game(id: string, title: string, overrides: Partial<GameSummaryResponse>
 }
 
 function fullPage(total: number): CatalogGamesResponse {
-  return { games: Array.from({ length: CATALOG_PAGE_SIZE }, () => game(newId(), newText())), total, excluded_owned: 0 };
+  return { games: Array.from({ length: CATALOG_PAGE_SIZE }, () => game(newId(), newText())), total, excluded_owned: NO_TITLES };
 }
 
 interface CatalogHarness {
@@ -134,7 +152,7 @@ describe('CatalogComponent', () => {
     genres: string[] = [],
     params: Params = {},
   ): ComponentFixture<CatalogComponent> {
-    routeData.catalog = resolved === null ? null : { ...resolved, excluded_owned: 0 };
+    routeData.catalog = resolved === null ? null : { ...resolved, excluded_owned: NO_TITLES };
     routeData.genres = genres;
     currentParams = { ...params };
     snapshot.queryParams = currentParams;
@@ -155,7 +173,7 @@ describe('CatalogComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    routeData.catalog = { games: [], total: 0, excluded_owned: 0 };
+    routeData.catalog = { games: [], total: NO_TITLES, excluded_owned: NO_TITLES };
     routeData.genres = [];
     currentParams = {};
     snapshot.queryParams = {};
@@ -165,7 +183,7 @@ describe('CatalogComponent', () => {
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        provideRouter([{ path: AppPaths.catalog, children: [] }]),
+        provideRouter([{ path: APP_PATHS.catalog, children: [] }]),
         {
           provide: ActivatedRoute,
           useValue: { snapshot, get queryParams() { return queryParams$.asObservable(); } },
@@ -181,11 +199,11 @@ describe('CatalogComponent', () => {
   });
 
   it('renders the first page from the resolver without issuing a request', () => {
-    const fixture = render({ games: [game(GAME_ID, GAME_TITLE)], total: 1 });
+    const fixture = render({ games: [game(GAME_ID, GAME_TITLE)], total: SINGLE_TITLE });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.textContent).toContain(GAME_TITLE);
-    httpMock.expectNone((r) => r.url === CuratorApi.catalogGames);
+    httpMock.expectNone((r) => r.url === CURATOR_API.catalogGames);
   });
 
   it('does not refetch the page the resolver already answered for this URL', () => {
@@ -196,11 +214,11 @@ describe('CatalogComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.textContent).toContain(firstGame.canonical_title);
-    httpMock.expectNone((r) => r.url === CuratorApi.catalogGames);
+    httpMock.expectNone((r) => r.url === CURATOR_API.catalogGames);
   });
 
   it('keeps the pager and its count when a filter matches nothing', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.textContent).toContain(CATALOG_EMPTY_MESSAGE);
@@ -220,7 +238,7 @@ describe('CatalogComponent', () => {
     const openCriticScore = newPercent();
     const fixture = render({
       games: [game(GAME_ID, GAME_TITLE, { critical_score: criticalScore, oc_score: openCriticScore, psn_rating: null })],
-      total: 1,
+      total: SINGLE_TITLE,
     });
 
     const compiled: HTMLElement = fixture.nativeElement;
@@ -231,34 +249,34 @@ describe('CatalogComponent', () => {
   });
 
   it('links to RAWG once a rendered game carries their score', () => {
-    const fixture = render({ games: [game(GAME_ID, GAME_TITLE, { critical_score: newPercent() })], total: 1 });
+    const fixture = render({ games: [game(GAME_ID, GAME_TITLE, { critical_score: newPercent() })], total: SINGLE_TITLE });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#rawg-attribution')).not.toBeNull();
   });
 
   it('names RAWG as a source on no page that renders none of their data', () => {
-    const fixture = render({ games: [game(GAME_ID, GAME_TITLE, { oc_score: newPercent() })], total: 1 });
+    const fixture = render({ games: [game(GAME_ID, GAME_TITLE, { oc_score: newPercent() })], total: SINGLE_TITLE });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#rawg-attribution')).toBeNull();
   });
 
   it('sends a typed title search as q, and sends no q at all for a whitespace-only one', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     const h = harness(fixture);
     h.search.set(SEARCH_TERM);
     h.applyFilters();
 
-    const typed = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(typed.request.params.get(CuratorQueryParams.q)).toBe(SEARCH_TERM);
-    typed.flush({ games: [], total: 0 });
+    const typed = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(typed.request.params.get(CURATOR_QUERY_PARAMS.q)).toBe(SEARCH_TERM);
+    typed.flush({ games: [], total: NO_TITLES });
 
     h.search.set('   ');
     h.applyFilters();
 
-    const whitespaceOnly = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(whitespaceOnly.request.params.has(CuratorQueryParams.q)).toBe(false);
-    whitespaceOnly.flush({ games: [], total: 0 });
+    const whitespaceOnly = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(whitespaceOnly.request.params.has(CURATOR_QUERY_PARAMS.q)).toBe(false);
+    whitespaceOnly.flush({ games: [], total: NO_TITLES });
   });
 
   it('renders cover art and a PlayStation Store link when the catalog has them', () => {
@@ -271,18 +289,18 @@ describe('CatalogComponent', () => {
           store_product_id: storeProductId,
         }),
       ],
-      total: 1,
+      total: SINGLE_TITLE,
     });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#catalog-cover-0')?.getAttribute('src')).toBe(coverUrl);
     const link = compiled.querySelector<HTMLAnchorElement>('#catalog-store-link-0');
     expect(link?.href).toBe(storeProductUrl(storeProductId));
-    expect(link?.rel).toContain(LinkRelTokens.noopener);
+    expect(link?.rel).toContain(LINK_REL_TOKENS.noopener);
   });
 
   it('omits the store link for a game with no store product id', () => {
-    const fixture = render({ games: [game(GAME_ID, GAME_TITLE)], total: 1 });
+    const fixture = render({ games: [game(GAME_ID, GAME_TITLE)], total: SINGLE_TITLE });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#catalog-store-link-0')).toBeNull();
   });
@@ -308,7 +326,7 @@ describe('CatalogComponent', () => {
   it('drops the page parameter rather than writing page=1, so the first page has one URL', () => {
     const fixture = render(fullPage(MULTI_PAGE_TOTAL), [], { page: LATER_PAGE });
 
-    expect(harness(fixture).pageParams(1)).toEqual({ page: null });
+    expect(harness(fixture).pageParams(FIRST_PAGE)).toEqual({ page: null });
   });
 
   it('requests the offset a page query parameter describes', () => {
@@ -316,8 +334,8 @@ describe('CatalogComponent', () => {
 
     applyNavigation({ queryParams: { page: LATER_PAGE } });
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.offset)).toBe(String(offsetOfPage(LATER_PAGE_NUMBER)));
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(offsetOfPage(LATER_PAGE_NUMBER)));
     req.flush({ games: [], total: MULTI_PAGE_TOTAL });
   });
 
@@ -328,38 +346,38 @@ describe('CatalogComponent', () => {
     h.franchise.set(FRANCHISE);
     h.applyFilters();
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.franchise)).toBe(FRANCHISE);
-    expect(req.request.params.get(CuratorQueryParams.offset)).toBe('0');
-    req.flush({ games: [], total: 0 });
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.franchise)).toBe(FRANCHISE);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
+    req.flush({ games: [], total: NO_TITLES });
   });
 
   it('restores the controls from the URL, so a shared link opens the list it describes', async () => {
-    const fixture = render({ games: [], total: 0 }, [GENRE], {
+    const fixture = render({ games: [], total: NO_TITLES }, [GENRE], {
       q: SEARCH_TERM,
       franchise: FRANCHISE,
       genre: GENRE,
       aaaTier: newText(),
-      kind: ContentKinds.mediaApp,
-      sort: CatalogSortFields.price,
-      sortDir: SortDirections.desc,
+      kind: CONTENT_KINDS.mediaApp,
+      sort: CATALOG_SORT_FIELDS.price,
+      sortDir: SORT_DIRECTIONS.desc,
     });
     await settleNgModelWrites(fixture);
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector<HTMLInputElement>('#catalog-search')?.value).toBe(SEARCH_TERM);
     expect(compiled.querySelector<HTMLInputElement>('#franchise')?.value).toBe(FRANCHISE);
-    expect(selectById(compiled, CATALOG_KIND_CONTROL_ID).value).toBe(ContentKinds.mediaApp);
-    expect(selectById(compiled, CATALOG_SORT_CONTROL_ID).value).toBe(catalogSortValue(CatalogSortFields.price, SortDirections.desc));
+    expect(selectById(compiled, CATALOG_KIND_CONTROL_ID).value).toBe(CONTENT_KINDS.mediaApp);
+    expect(selectById(compiled, CATALOG_SORT_CONTROL_ID).value).toBe(catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.desc));
   });
 
   it('falls back to the defaults when the URL asks for a kind or sort that does not exist', async () => {
-    const fixture = render({ games: [], total: 0 }, [], { kind: newText(), sort: newText(), sortDir: newText() });
+    const fixture = render({ games: [], total: NO_TITLES }, [], { kind: newText(), sort: newText(), sortDir: newText() });
     await settleNgModelWrites(fixture);
 
     const compiled: HTMLElement = fixture.nativeElement;
-    expect(selectById(compiled, CATALOG_KIND_CONTROL_ID).value).toBe(DEFAULT_CATALOG_KIND);
-    expect(selectById(compiled, CATALOG_SORT_CONTROL_ID).value).toBe(catalogSortValue(CatalogSortFields.title, SortDirections.asc));
+    expect(selectById(compiled, CATALOG_KIND_CONTROL_ID).value).toBe(CONTENT_KINDS.game);
+    expect(selectById(compiled, CATALOG_SORT_CONTROL_ID).value).toBe(catalogSortValue(CATALOG_SORT_FIELDS.title, SORT_DIRECTIONS.asc));
   });
 
   it('blocks interaction with the overlay while an in-page load is in flight, and keeps the current page visible', () => {
@@ -374,7 +392,7 @@ describe('CatalogComponent', () => {
     expect(compiled.textContent).toContain(GAME_TITLE);
 
     httpMock
-      .expectOne((r) => r.url === CuratorApi.catalogGames)
+      .expectOne((r) => r.url === CURATOR_API.catalogGames)
       .flush({ games: [game(OTHER_GAME_ID, OTHER_GAME_TITLE)], total: MULTI_PAGE_TOTAL });
     fixture.detectChanges();
 
@@ -383,14 +401,14 @@ describe('CatalogComponent', () => {
   });
 
   it('lets a newer page win even when an older response comes back after it', () => {
-    const supersededPage = randomIntBetween(2, MULTI_PAGE_COUNT - 1);
+    const supersededPage = newMiddlePageOf(MULTI_PAGE_COUNT - 1);
     const newerPage = randomIntBetween(supersededPage + 1, MULTI_PAGE_COUNT);
     render(fullPage(MULTI_PAGE_TOTAL));
 
     applyNavigation({ queryParams: { page: supersededPage } });
-    const first = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
+    const first = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
     applyNavigation({ queryParams: { page: newerPage } });
-    const second = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
+    const second = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
 
     expect(first.cancelled, 'a superseded page request must be cancelled, not merely ignored').toBe(true);
     second.flush({ games: [], total: MULTI_PAGE_TOTAL });
@@ -398,50 +416,50 @@ describe('CatalogComponent', () => {
 
   it('offers the resolved genres as options under an Any default, in the order resolved', () => {
     const genres = [newText(), newText(), newText()];
-    const fixture = render({ games: [], total: 0 }, genres);
+    const fixture = render({ games: [], total: NO_TITLES }, genres);
 
     const select = selectById(fixture.nativeElement, CATALOG_GENRE_CONTROL_ID);
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([ANY_OPTION_LABEL, ...genres]);
   });
 
   it('still renders a usable genre filter when no genres resolved', () => {
-    const fixture = render({ games: [], total: 0 }, []);
+    const fixture = render({ games: [], total: NO_TITLES }, []);
 
     const select = selectById(fixture.nativeElement, CATALOG_GENRE_CONTROL_ID);
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([ANY_OPTION_LABEL]);
   });
 
   it('binds the Any option to null rather than an empty string, so an absent filter is absence', async () => {
-    const fixture = render({ games: [], total: 0 }, [GENRE]);
+    const fixture = render({ games: [], total: NO_TITLES }, [GENRE]);
     const select = selectById(fixture.nativeElement, CATALOG_GENRE_CONTROL_ID);
 
     await fixture.whenStable();
 
     expect(select.options[0].value, 'CODE-STYLE rule 1: the DOM token for "no genre chosen" must decode to null').not.toBe(
-      '',
+      document.createElement('input').value,
     );
     expect(select.value).toBe(select.options[0].value);
   });
 
   it('sends the selected genre as the genre filter', () => {
-    const fixture = render({ games: [], total: 0 }, [GENRE]);
+    const fixture = render({ games: [], total: NO_TITLES }, [GENRE]);
 
     const h = harness(fixture);
     h.genre.set(GENRE);
     h.applyFilters();
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.genre)).toBe(GENRE);
-    req.flush({ games: [], total: 0 });
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.genre)).toBe(GENRE);
+    req.flush({ games: [], total: NO_TITLES });
   });
 
   it('shows an error message when an in-page load fails', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     harness(fixture).search.set(SEARCH_TERM);
     harness(fixture).applyFilters();
     httpMock
-      .expectOne((r) => r.url === CuratorApi.catalogGames)
+      .expectOne((r) => r.url === CURATOR_API.catalogGames)
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
     fixture.detectChanges();
 
@@ -449,16 +467,16 @@ describe('CatalogComponent', () => {
   });
 
   it('asks for games only, titled ascending, until the reader says otherwise', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     harness(fixture).search.set(SEARCH_TERM);
     harness(fixture).applyFilters();
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.kind)).toBe(DEFAULT_CATALOG_KIND);
-    expect(req.request.params.get(CuratorQueryParams.sort)).toBe(CatalogSortFields.title);
-    expect(req.request.params.get(CuratorQueryParams.sortDir)).toBe(SortDirections.asc);
-    req.flush({ games: [], total: 0 });
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.kind)).toBe(CONTENT_KINDS.game);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.sort)).toBe(CATALOG_SORT_FIELDS.title);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.sortDir)).toBe(SORT_DIRECTIONS.asc);
+    req.flush({ games: [], total: NO_TITLES });
   });
 
   it('offers every kind the models declare, and sends the chosen one from the first page', () => {
@@ -468,33 +486,33 @@ describe('CatalogComponent', () => {
     const offered = Array.from(selectById(compiled, CATALOG_KIND_CONTROL_ID).options).map((option) => option.value);
     expect(offered).toEqual(CATALOG_KIND_OPTIONS.map((option) => option.value));
 
-    harness(fixture).onKindChange(ContentKinds.mediaApp);
+    harness(fixture).onKindChange(CONTENT_KINDS.mediaApp);
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.kind)).toBe(ContentKinds.mediaApp);
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.kind)).toBe(CONTENT_KINDS.mediaApp);
     expect(
-      req.request.params.get(CuratorQueryParams.offset),
+      req.request.params.get(CURATOR_QUERY_PARAMS.offset),
       'a kind change narrows the result set, so holding the old offset can land past its end',
-    ).toBe('0');
-    req.flush({ games: [], total: 0 });
+    ).toBe(String(FIRST_OFFSET));
+    req.flush({ games: [], total: NO_TITLES });
   });
 
   it('splits the chosen sort option into the field and direction Curator expects', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     const offered = Array.from(selectById(fixture.nativeElement, CATALOG_SORT_CONTROL_ID).options).map((o) => o.value);
     expect(offered).toEqual(CATALOG_SORT_OPTIONS.map((option) => option.value));
 
-    harness(fixture).onSortChange(catalogSortValue(CatalogSortFields.price, SortDirections.desc));
+    harness(fixture).onSortChange(catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.desc));
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(req.request.params.get(CuratorQueryParams.sort)).toBe(CatalogSortFields.price);
-    expect(req.request.params.get(CuratorQueryParams.sortDir)).toBe(SortDirections.desc);
-    req.flush({ games: [], total: 0 });
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.sort)).toBe(CATALOG_SORT_FIELDS.price);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.sortDir)).toBe(SORT_DIRECTIONS.desc);
+    req.flush({ games: [], total: NO_TITLES });
   });
 
   it('states a published price on the card, and renders no price line without one', () => {
-    const priceCents = randomIntBetween(1, 100_000);
+    const priceCents = newCount();
     const price: CatalogPriceResponse = {
       is_free: false,
       tied_to_subscription: false,
@@ -511,44 +529,42 @@ describe('CatalogComponent', () => {
     expect(compiled.querySelector('#catalog-price-1')).toBeNull();
   });
 
-  it('counts a hundred cents to the dollar', () => {
-    expect(CENTS_PER_DOLLAR).toBe(100);
-  });
-
-  it('prices a whole-dollar amount in dollars, not cents', () => {
-    const dollars = randomIntBetween(1, 1_000);
+  it('reads the last two digits of a published amount as cents', () => {
+    const dollars = newCount();
+    const cents = newMinuteOrSecond();
+    const amount = Number(`${dollars}${cents}`);
     const price: CatalogPriceResponse = {
       is_free: false,
       tied_to_subscription: false,
-      base_cents: dollars * CENTS_PER_DOLLAR,
-      discounted_cents: dollars * CENTS_PER_DOLLAR,
+      base_cents: amount,
+      discounted_cents: amount,
       discount_text: null,
       fetched_at: newUtcInstant(),
     };
 
-    expect(priceLine(price)).toBe(USD.format(dollars));
+    expect(priceLine(price)).toBe(USD.format(Number(`${dollars}.${cents}`)));
   });
 
   it('labels an entry that is not a game, and labels a game as nothing at all', () => {
     const games = [
-      game(GAME_ID, OTHER_GAME_TITLE, { content_kind: ContentKinds.mediaApp }),
-      game(OTHER_GAME_ID, GAME_TITLE, { content_kind: ContentKinds.game }),
+      game(GAME_ID, OTHER_GAME_TITLE, { content_kind: CONTENT_KINDS.mediaApp }),
+      game(OTHER_GAME_ID, GAME_TITLE, { content_kind: CONTENT_KINDS.game }),
     ];
     const fixture = render({ games, total: games.length });
 
     const compiled: HTMLElement = fixture.nativeElement;
-    expect(compiled.querySelector('#catalog-kind-0')?.textContent).toContain(contentKindLabel(ContentKinds.mediaApp));
+    expect(compiled.querySelector('#catalog-kind-0')?.textContent).toContain(contentKindLabel(CONTENT_KINDS.mediaApp));
     expect(compiled.querySelector('#catalog-kind-1')).toBeNull();
   });
 
   it('offers no page size above the ceiling /catalog/games enforces', () => {
-    const fixture = render({ games: [], total: 0 });
+    const fixture = render({ games: [], total: NO_TITLES });
 
     const offered = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#catalog-page-size option'),
     ).map((option) => Number(option.value));
 
-    expect(offered.length).toBeGreaterThan(0);
+    expect(offered).not.toHaveLength(0);
     expect(Math.max(...offered)).toBeLessThanOrEqual(CATALOG_PAGE_SIZE_CEILING);
   });
 
@@ -560,10 +576,10 @@ describe('CatalogComponent', () => {
     chooseSize(compiled, '#catalog-page-size', larger);
     fixture.detectChanges();
 
-    const resized = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(resized.request.params.get(CuratorQueryParams.limit)).toBe(larger);
-    expect(resized.request.params.get(CuratorQueryParams.offset)).toBe('0');
-    resized.flush({ games: [], total: 0 });
+    const resized = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(resized.request.params.get(CURATOR_QUERY_PARAMS.limit)).toBe(larger);
+    expect(resized.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
+    resized.flush({ games: [], total: NO_TITLES });
 
     expect(readPageSize(CATALOG_PAGE_SIZE_KEY, [CATALOG_PAGE_SIZE_CEILING], CATALOG_PAGE_SIZE)).toBe(
       CATALOG_PAGE_SIZE_CEILING,
@@ -575,12 +591,12 @@ describe('CatalogComponent', () => {
 
     render(fullPage(MULTI_PAGE_TOTAL));
 
-    expect(currentParams[CatalogQueryParams.pageSize], 'a remembered size must reach the address bar to stay shareable').toBe(
+    expect(currentParams[CATALOG_QUERY_PARAMS.pageSize], 'a remembered size must reach the address bar to stay shareable').toBe(
       String(CATALOG_PAGE_SIZE_CEILING),
     );
-    const reload = httpMock.expectOne((r) => r.url === CuratorApi.catalogGames);
-    expect(reload.request.params.get(CuratorQueryParams.limit)).toBe(String(CATALOG_PAGE_SIZE_CEILING));
-    reload.flush({ games: [], total: 0 });
+    const reload = httpMock.expectOne((r) => r.url === CURATOR_API.catalogGames);
+    expect(reload.request.params.get(CURATOR_QUERY_PARAMS.limit)).toBe(String(CATALOG_PAGE_SIZE_CEILING));
+    reload.flush({ games: [], total: NO_TITLES });
   });
 
   it('leaves a URL that already names a page size alone', () => {
@@ -589,7 +605,7 @@ describe('CatalogComponent', () => {
     render(fullPage(MULTI_PAGE_TOTAL), [], { pageSize: String(CATALOG_PAGE_SIZE) });
 
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
-    expect(currentParams[CatalogQueryParams.pageSize]).toBe(String(CATALOG_PAGE_SIZE));
-    httpMock.expectNone((r) => r.url === CuratorApi.catalogGames);
+    expect(currentParams[CATALOG_QUERY_PARAMS.pageSize]).toBe(String(CATALOG_PAGE_SIZE));
+    httpMock.expectNone((r) => r.url === CURATOR_API.catalogGames);
   });
 });

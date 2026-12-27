@@ -1,19 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 import { newId, newText } from '@crgolden/modules/testing';
 import { cucumberReporter, defineBddProject } from 'playwright-bdd';
-import { CucumberReporterTypes } from './e2e/cucumber-constants';
+import { CUCUMBER_REPORTER_TYPES } from './e2e/cucumber-constants';
 import e2eSettings from './e2e/e2e-settings.json';
 import { OIDC_TLS_CERT_PATH } from './e2e/mocks/oidc-tls-paths';
 import { E2E_CONTRACT_VARIABLE, newE2eContract } from './e2e/mocks/e2e-identity-contract';
 import { MEMORY_SESSION_STORE } from './src/bff/settings';
-import {
-  MOCK_CURATOR_ORIGIN,
-  MOCK_CURATOR_PORT,
-  MOCK_OIDC_ORIGIN,
-  MOCK_OIDC_PORT,
-  SSR_ORIGIN,
-  SSR_PORT,
-} from './e2e/mocks/mock-endpoints';
+import { MOCK_CURATOR_ORIGIN, MOCK_OIDC_ORIGIN, SSR_ORIGIN } from './e2e/mocks/mock-endpoints';
 
 process.env[E2E_CONTRACT_VARIABLE] ??= JSON.stringify(newE2eContract());
 
@@ -31,8 +24,8 @@ export default defineConfig({
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
     ['list'],
     ['junit', { outputFile: 'playwright-results.xml' }],
-    cucumberReporter(CucumberReporterTypes.message, { outputFile: e2eSettings.cucumberMessagesFile }),
-    cucumberReporter(CucumberReporterTypes.html, { outputFile: e2eSettings.cucumberHtmlFile }),
+    cucumberReporter(CUCUMBER_REPORTER_TYPES.message, { outputFile: e2eSettings.cucumberMessagesFile }),
+    cucumberReporter(CUCUMBER_REPORTER_TYPES.html, { outputFile: e2eSettings.cucumberHtmlFile }),
   ],
 
   use: {
@@ -81,21 +74,21 @@ export default defineConfig({
   webServer: walkerBaseUrl ? undefined : [
     {
       command: 'npx tsx e2e/mocks/curator-server.ts',
-      port: MOCK_CURATOR_PORT,
+      port: e2eSettings.ports.mockCurator,
       reuseExistingServer: false,
       timeout: 30_000,
     },
     {
       command: 'npx tsx e2e/mocks/oidc-server.ts',
-      port: MOCK_OIDC_PORT,
+      port: e2eSettings.ports.mockOidc,
       reuseExistingServer: false,
       timeout: 30_000,
     },
     {
       command: 'node --import ./instrumentation.mjs dist/librarian.client/server/server.mjs',
-      port: SSR_PORT,
+      port: e2eSettings.ports.ssr,
       env: {
-        PORT: String(SSR_PORT),
+        PORT: String(e2eSettings.ports.ssr),
         CuratorApiAddress: MOCK_CURATOR_ORIGIN,
         SessionStore: MEMORY_SESSION_STORE,
         NODE_ENV: 'test',

@@ -8,11 +8,12 @@ import { ResolvedCatalogGame } from './catalog-detail.resolver';
 import { priceLine } from './catalog.component';
 import { contentKindLabel } from './content-kind-labels';
 import { storeProductUrl } from './store-links';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
-import { PageTitles, SITE_NAME, pageTitle } from '../shared/page-title';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
+import { metaLineOf } from '../shared/meta-line';
+import { PAGE_TITLES, SITE_NAME, pageTitle } from '../shared/page-title';
 import { CatalogMetaDirective, SpineLabelDirective } from '../shared/primitives/typography';
-import { MetaNames, MetaProperties, OgTypes } from '../shared/seo-contract';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { META_NAMES, META_PROPERTIES, OG_TYPES } from '../shared/seo-contract';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 
 export const GAME_LOAD_ERROR = 'Unable to load this game.';
 
@@ -24,15 +25,17 @@ export const CATALOGUED_SENTENCE = `Catalogued in ${SITE_NAME} with critic score
 
 export const CATALOGUED_CLAUSE = `catalogued in ${SITE_NAME} with critic scores and trophy progress.`;
 
+const TEMPLATE_URL = './catalog-detail.component.html';
+
 @Component({
   selector: 'app-catalog-detail',
   imports: [RawgAttributionComponent, RouterLink, CardDirective, PageSectionDirective, CatalogMetaDirective, SpineLabelDirective],
-  templateUrl: './catalog-detail.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogDetailComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
-  protected readonly pageTitles = PageTitles;
+  protected readonly appUrls = APP_URLS;
+  protected readonly pageTitles = PAGE_TITLES;
   protected readonly notFoundDescription = GAME_NOT_FOUND_DESCRIPTION;
 
   private readonly route = inject(ActivatedRoute);
@@ -45,15 +48,15 @@ export class CatalogDetailComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
-    const resolved = this.route.snapshot.data[RouteDataKeys.game] as ResolvedCatalogGame;
-    if (resolved.status === ResolvedStatuses.notFound) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.game] as ResolvedCatalogGame;
+    if (resolved.status === RESOLVED_STATUSES.notFound) {
       this.notFound.set(true);
-      this.describe(pageTitle(PageTitles.gameNotFound), GAME_NOT_FOUND_DESCRIPTION);
+      this.describe(pageTitle(PAGE_TITLES.gameNotFound), GAME_NOT_FOUND_DESCRIPTION);
       return;
     }
-    if (resolved.status === ResolvedStatuses.error) {
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.error.set(GAME_LOAD_ERROR);
-      this.describe(pageTitle(PageTitles.gameUnavailable), GAME_UNAVAILABLE_DESCRIPTION);
+      this.describe(pageTitle(PAGE_TITLES.gameUnavailable), GAME_UNAVAILABLE_DESCRIPTION);
       return;
     }
 
@@ -62,8 +65,8 @@ export class CatalogDetailComponent implements OnInit {
     this.describe(pageTitle(resolved.game.canonical_title), this.description(resolved.game));
   }
 
-  protected metaLine(game: GameSummaryResponse): string {
-    return [game.franchise, game.genre, game.aaa_tier].filter((part) => !!part).join(' · ');
+  protected metaLine(game: GameSummaryResponse): string | null {
+    return metaLineOf(game.franchise, game.genre, game.aaa_tier);
   }
 
   protected kindLabel(game: GameSummaryResponse): string | null {
@@ -87,9 +90,9 @@ export class CatalogDetailComponent implements OnInit {
 
   private describe(ogTitle: string, description: string): void {
     this.title.setTitle(ogTitle);
-    this.meta.updateTag({ name: MetaNames.description, content: description });
-    this.meta.updateTag({ property: MetaProperties.ogTitle, content: ogTitle });
-    this.meta.updateTag({ property: MetaProperties.ogDescription, content: description });
-    this.meta.updateTag({ property: MetaProperties.ogType, content: OgTypes.article });
+    this.meta.updateTag({ name: META_NAMES.description, content: description });
+    this.meta.updateTag({ property: META_PROPERTIES.ogTitle, content: ogTitle });
+    this.meta.updateTag({ property: META_PROPERTIES.ogDescription, content: description });
+    this.meta.updateTag({ property: META_PROPERTIES.ogType, content: OG_TYPES.article });
   }
 }

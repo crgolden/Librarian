@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoadingOverlayComponent } from './loading-overlay.component';
-import { AriaRoles } from '../aria-roles';
-import { AriaLiveValues } from '../../testing/html-constants';
+import { ARIA_ROLES } from '../aria-roles';
+import { ARIA_LIVE_VALUES } from '../../testing/html-constants';
 
 describe('LoadingOverlayComponent', () => {
   let fixture: ComponentFixture<LoadingOverlayComponent>;
@@ -27,9 +27,9 @@ describe('LoadingOverlayComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
     const overlay = compiled.querySelector('#loading-overlay');
     expect(overlay).not.toBeNull();
-    expect(overlay?.getAttribute('role')).toBe(AriaRoles.status);
+    expect(overlay?.getAttribute('role')).toBe(ARIA_ROLES.status);
     expect(overlay?.getAttribute('aria-busy')).toBe(String(true));
-    expect(overlay?.getAttribute('aria-live')).toBe(AriaLiveValues.polite);
+    expect(overlay?.getAttribute('aria-live')).toBe(ARIA_LIVE_VALUES.polite);
   });
 
   it('removes the overlay again when visible flips back to false', () => {

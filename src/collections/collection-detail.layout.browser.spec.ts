@@ -6,28 +6,30 @@ import { page } from 'vitest/browser';
 import { newDisplayName, newId, newPercent, newText } from '@crgolden/modules/testing';
 import e2eSettings from '../../e2e/e2e-settings.json';
 import { AppComponent } from '../app/app.component';
-import { AppPaths, RouteDataKeys, collectionDefinitionUrl } from '../app/app-paths';
+import { APP_PATHS, ROUTE_DATA_KEYS, collectionDefinitionUrl } from '../app/app-paths';
 import { AuthService } from '../auth/auth.service';
 import {
-  CollectionKinds,
-  CollectionVisibilities,
+  COLLECTION_KINDS,
+  COLLECTION_VISIBILITIES,
   type CollectionItemResponse,
   type DefinitionDetailResponse,
 } from '../curator/curator.models';
-import { BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
+import { BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { CollectionsComponent } from './collections.component';
-import { CollectionsModes, NO_INSTALLS } from './collections.resolver';
+import { COLLECTIONS_MODES, NO_INSTALLS } from './collections.resolver';
 
-const LayoutSettings = e2eSettings.layout;
-const XL_VIEWPORT = e2eSettings.viewports.xl;
+const TOP_RANK = 1;
+
+const SINGLE_TITLE = 1;
+
 const SUB_PIXEL_ROUNDING_TOLERANCE_PX = 1;
 const CONTENT_SIZED_CONTROLS = ['#collections-back', '#collection-edit-meta', '#collection-run', '#collection-delete'];
 
 function newItem(): CollectionItemResponse {
   return {
     game_id: newId(),
-    rank: 1,
+    rank: TOP_RANK,
     title: newText(),
     franchise: null,
     genre: newText(),
@@ -46,7 +48,7 @@ function newUnlistedCollection(name: string): DefinitionDetailResponse {
     definition_id: newId(),
     name,
     description: null,
-    kind: CollectionKinds.filterList,
+    kind: COLLECTION_KINDS.filterList,
     console_id: null,
     genre_filter: [],
     min_score: null,
@@ -56,9 +58,9 @@ function newUnlistedCollection(name: string): DefinitionDetailResponse {
     sort_order: null,
     exclude_installed_on: [],
     install_target_console_id: null,
-    visibility: CollectionVisibilities.unlisted,
+    visibility: COLLECTION_VISIBILITIES.unlisted,
     share_slug: newId(),
-    item_count: 1,
+    item_count: SINGLE_TITLE,
     items: [newItem()],
   };
 }
@@ -70,14 +72,14 @@ async function renderDetailInShell(detail: DefinitionDetailResponse, width: numb
     providers: [
       provideRouter([
         {
-          path: AppPaths.collectionDefinition,
+          path: APP_PATHS.collectionDefinition,
           component: CollectionsComponent,
           data: {
-            [RouteDataKeys.collections]: { mode: CollectionsModes.detail, definition: detail, consoles: [], installs: NO_INSTALLS },
-            [RouteDataKeys.genres]: [],
+            [ROUTE_DATA_KEYS.collections]: { mode: COLLECTIONS_MODES.detail, definition: detail, consoles: [], installs: NO_INSTALLS },
+            [ROUTE_DATA_KEYS.genres]: [],
           },
         },
-        { path: AppPaths.collections, children: [] },
+        { path: APP_PATHS.collections, children: [] },
       ]),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
@@ -85,7 +87,7 @@ async function renderDetailInShell(detail: DefinitionDetailResponse, width: numb
   }).compileComponents();
   await resolveTestComponentResources();
   TestBed.inject(AuthService).refresh();
-  TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.sub, value: newId() }]);
+  TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.sub, value: newId() }]);
   const fixture = TestBed.createComponent(AppComponent);
   await TestBed.inject(Router).navigateByUrl(collectionDefinitionUrl(detail.definition_id));
   fixture.detectChanges();
@@ -110,19 +112,19 @@ function columnWidthOf(control: HTMLElement): number {
 
 describe('A collection’s detail view in the app shell', () => {
   it.each(CONTENT_SIZED_CONTROLS)('sizes %s to its content, not to its column', async (selector) => {
-    await renderDetailInShell(newUnlistedCollection(newText()), XL_VIEWPORT.width, XL_VIEWPORT.height);
+    await renderDetailInShell(newUnlistedCollection(newText()), e2eSettings.viewports.xl.width, e2eSettings.viewports.xl.height);
 
     const control = required(selector);
     const column = columnWidthOf(control);
     expect(control.getBoundingClientRect().width, `${selector} stretched to its column's width (${column}px)`).toBeLessThan(
-      column * LayoutSettings.contentSizedWidthFraction,
+      column * e2eSettings.layout.contentSizedWidthFraction,
     );
   });
 
-  it.each(LayoutSettings.sweptWidths)('fits a %i px viewport, share link included', async (width) => {
-    const collection = newUnlistedCollection(Array.from({ length: LayoutSettings.longTitleWordPairs }, newDisplayName).join(' '));
+  it.each(e2eSettings.layout.sweptWidths)('fits a %i px viewport, share link included', async (width) => {
+    const collection = newUnlistedCollection(Array.from({ length: e2eSettings.layout.longTitleWordPairs }, newDisplayName).join(' '));
 
-    await renderDetailInShell(collection, width, XL_VIEWPORT.height);
+    await renderDetailInShell(collection, width, e2eSettings.viewports.xl.height);
 
     expect(document.querySelectorAll('#collection-open-0'), 'the list view rendered, so this measures the wrong page').toHaveLength(0);
     expect(document.documentElement.scrollWidth, `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(

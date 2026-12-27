@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { environment } from '../environments/environment';
-import { CuratorApi, CuratorQueryParams } from './curator-api';
+import { ENVIRONMENT } from '../environments/environment';
+import { CURATOR_API, CURATOR_QUERY_PARAMS } from './curator-api';
 import {
   AccountActionsResponse,
   CatalogGamesResponse,
@@ -66,6 +66,7 @@ import {
   TrophySummaryResponse,
   UpdateDefinitionRequest,
 } from './curator.models';
+import { ROOT_SCOPE } from '../shared/injection-scope';
 
 export interface CatalogGamesQuery {
   q?: string;
@@ -102,22 +103,22 @@ export interface CollectionItemsQuery {
 function collectionItemsQueryParams(query: CollectionItemsQuery): HttpParams {
   let params = new HttpParams();
   if (query.q) {
-    params = params.set(CuratorQueryParams.q, query.q);
+    params = params.set(CURATOR_QUERY_PARAMS.q, query.q);
   }
   if (query.genre) {
-    params = params.set(CuratorQueryParams.genre, query.genre);
+    params = params.set(CURATOR_QUERY_PARAMS.genre, query.genre);
   }
   if (query.sort) {
-    params = params.set(CuratorQueryParams.sort, query.sort);
+    params = params.set(CURATOR_QUERY_PARAMS.sort, query.sort);
   }
   if (query.sortDir) {
-    params = params.set(CuratorQueryParams.sortDir, query.sortDir);
+    params = params.set(CURATOR_QUERY_PARAMS.sortDir, query.sortDir);
   }
   if (query.limit !== undefined) {
-    params = params.set(CuratorQueryParams.limit, query.limit);
+    params = params.set(CURATOR_QUERY_PARAMS.limit, query.limit);
   }
   if (query.offset !== undefined) {
-    params = params.set(CuratorQueryParams.offset, query.offset);
+    params = params.set(CURATOR_QUERY_PARAMS.offset, query.offset);
   }
   return params;
 }
@@ -125,106 +126,106 @@ function collectionItemsQueryParams(query: CollectionItemsQuery): HttpParams {
 function libraryQueryParams(query: LibraryQuery): HttpParams {
   let params = new HttpParams();
   if (query.q) {
-    params = params.set(CuratorQueryParams.q, query.q);
+    params = params.set(CURATOR_QUERY_PARAMS.q, query.q);
   }
   if (query.genre) {
-    params = params.set(CuratorQueryParams.genre, query.genre);
+    params = params.set(CURATOR_QUERY_PARAMS.genre, query.genre);
   }
   if (query.sort) {
-    params = params.set(CuratorQueryParams.sort, query.sort);
+    params = params.set(CURATOR_QUERY_PARAMS.sort, query.sort);
   }
   if (query.sortDir) {
-    params = params.set(CuratorQueryParams.sortDir, query.sortDir);
+    params = params.set(CURATOR_QUERY_PARAMS.sortDir, query.sortDir);
   }
   if (query.limit !== undefined) {
-    params = params.set(CuratorQueryParams.limit, query.limit);
+    params = params.set(CURATOR_QUERY_PARAMS.limit, query.limit);
   }
   if (query.offset !== undefined) {
-    params = params.set(CuratorQueryParams.offset, query.offset);
+    params = params.set(CURATOR_QUERY_PARAMS.offset, query.offset);
   }
   if (query.hidden) {
-    params = params.set(CuratorQueryParams.hidden, query.hidden);
+    params = params.set(CURATOR_QUERY_PARAMS.hidden, query.hidden);
   }
   return params;
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: ROOT_SCOPE })
 export class CuratorService {
   private readonly http = inject(HttpClient);
 
   listCatalogGames(query: CatalogGamesQuery): Observable<CatalogGamesResponse> {
     let params = new HttpParams();
     if (query.q) {
-      params = params.set(CuratorQueryParams.q, query.q);
+      params = params.set(CURATOR_QUERY_PARAMS.q, query.q);
     }
     if (query.franchise) {
-      params = params.set(CuratorQueryParams.franchise, query.franchise);
+      params = params.set(CURATOR_QUERY_PARAMS.franchise, query.franchise);
     }
     if (query.genre) {
-      params = params.set(CuratorQueryParams.genre, query.genre);
+      params = params.set(CURATOR_QUERY_PARAMS.genre, query.genre);
     }
     if (query.aaaTier) {
-      params = params.set(CuratorQueryParams.aaaTier, query.aaaTier);
+      params = params.set(CURATOR_QUERY_PARAMS.aaaTier, query.aaaTier);
     }
     if (query.excludeOwned === true) {
-      params = params.set(CuratorQueryParams.excludeOwned, true);
+      params = params.set(CURATOR_QUERY_PARAMS.excludeOwned, true);
     }
     if (query.kind) {
-      params = params.set(CuratorQueryParams.kind, query.kind);
+      params = params.set(CURATOR_QUERY_PARAMS.kind, query.kind);
     }
     if (query.sort) {
-      params = params.set(CuratorQueryParams.sort, query.sort);
+      params = params.set(CURATOR_QUERY_PARAMS.sort, query.sort);
     }
     if (query.sortDir) {
-      params = params.set(CuratorQueryParams.sortDir, query.sortDir);
+      params = params.set(CURATOR_QUERY_PARAMS.sortDir, query.sortDir);
     }
     if (query.limit !== undefined) {
-      params = params.set(CuratorQueryParams.limit, query.limit);
+      params = params.set(CURATOR_QUERY_PARAMS.limit, query.limit);
     }
     if (query.offset !== undefined) {
-      params = params.set(CuratorQueryParams.offset, query.offset);
+      params = params.set(CURATOR_QUERY_PARAMS.offset, query.offset);
     }
-    return this.http.get<CatalogGamesResponse>(CuratorApi.catalogGames, { params });
+    return this.http.get<CatalogGamesResponse>(CURATOR_API.catalogGames, { params });
   }
 
   getCatalogGame(gameId: string): Observable<GameSummaryResponse> {
-    return this.http.get<GameSummaryResponse>(CuratorApi.catalogGamesByGameId(gameId));
+    return this.http.get<GameSummaryResponse>(CURATOR_API.catalogGamesByGameId(gameId));
   }
 
   getCatalogGameCollections(gameId: string): Observable<GameCollectionsResponse> {
-    return this.http.get<GameCollectionsResponse>(CuratorApi.catalogGamesByGameIdCollections(gameId));
+    return this.http.get<GameCollectionsResponse>(CURATOR_API.catalogGamesByGameIdCollections(gameId));
   }
 
   getPsPlusRotation(): Observable<PsPlusRotationResponse> {
-    return this.http.get<PsPlusRotationResponse>(CuratorApi.mePsPlusRotation);
+    return this.http.get<PsPlusRotationResponse>(CURATOR_API.mePsPlusRotation);
   }
 
   getPsPlusRotationSummary(): Observable<PsPlusRotationSummaryResponse> {
-    return this.http.get<PsPlusRotationSummaryResponse>(CuratorApi.mePsPlusRotationSummary);
+    return this.http.get<PsPlusRotationSummaryResponse>(CURATOR_API.mePsPlusRotationSummary);
   }
 
   hideLibraryGame(gameId: string): Observable<void> {
-    return this.http.put<void>(CuratorApi.libraryByGameIdHidden(gameId), {});
+    return this.http.put<void>(CURATOR_API.libraryByGameIdHidden(gameId), {});
   }
 
   unhideLibraryGame(gameId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.libraryByGameIdHidden(gameId));
+    return this.http.delete<void>(CURATOR_API.libraryByGameIdHidden(gameId));
   }
 
   getFriendRequests(): Observable<FriendRequestsResponse> {
-    return this.http.get<FriendRequestsResponse>(CuratorApi.meFriendRequests);
+    return this.http.get<FriendRequestsResponse>(CURATOR_API.meFriendRequests);
   }
 
   sendFriendRequest(onlineId: string): Observable<void> {
-    return this.http.post<void>(CuratorApi.meFriendRequestsByOnlineId(onlineId), {});
+    return this.http.post<void>(CURATOR_API.meFriendRequestsByOnlineId(onlineId), {});
   }
 
   acceptFriendRequest(onlineId: string): Observable<void> {
-    return this.http.put<void>(CuratorApi.meFriendsByOnlineId(onlineId), {});
+    return this.http.put<void>(CURATOR_API.meFriendsByOnlineId(onlineId), {});
   }
 
   getCatalogGenres(): Observable<CatalogGenresResponse> {
-    return this.http.get<CatalogGenresResponse>(CuratorApi.catalogGenres);
+    return this.http.get<CatalogGenresResponse>(CURATOR_API.catalogGenres);
   }
 
   previewCollection(
@@ -233,71 +234,71 @@ export class CuratorService {
   ): Observable<CollectionPreviewResponse> {
     let params = new HttpParams();
     if (options.limit !== undefined) {
-      params = params.set(CuratorQueryParams.limit, options.limit);
+      params = params.set(CURATOR_QUERY_PARAMS.limit, options.limit);
     }
     if (options.offset !== undefined) {
-      params = params.set(CuratorQueryParams.offset, options.offset);
+      params = params.set(CURATOR_QUERY_PARAMS.offset, options.offset);
     }
-    return this.http.post<CollectionPreviewResponse>(CuratorApi.collectionsPreview, spec, { params });
+    return this.http.post<CollectionPreviewResponse>(CURATOR_API.collectionsPreview, spec, { params });
   }
 
   saveDefinition(body: SaveDefinitionRequest): Observable<DefinitionResponse> {
-    return this.http.post<DefinitionResponse>(CuratorApi.collections, body);
+    return this.http.post<DefinitionResponse>(CURATOR_API.collections, body);
   }
 
   listDefinitions(): Observable<DefinitionResponse[]> {
-    return this.http.get<DefinitionResponse[]>(CuratorApi.collections);
+    return this.http.get<DefinitionResponse[]>(CURATOR_API.collections);
   }
 
   listFollowedCollections(): Observable<DefinitionResponse[]> {
-    return this.http.get<DefinitionResponse[]>(CuratorApi.collectionsFollowed);
+    return this.http.get<DefinitionResponse[]>(CURATOR_API.collectionsFollowed);
   }
 
   getDefinition(definitionId: string): Observable<DefinitionDetailResponse> {
-    return this.http.get<DefinitionDetailResponse>(CuratorApi.collectionsByDefinitionId(definitionId));
+    return this.http.get<DefinitionDetailResponse>(CURATOR_API.collectionsByDefinitionId(definitionId));
   }
 
   getDefinitionItems(definitionId: string, query: CollectionItemsQuery = {}): Observable<CollectionItemsPageResponse> {
-    return this.http.get<CollectionItemsPageResponse>(CuratorApi.collectionsByDefinitionIdItems(definitionId), {
+    return this.http.get<CollectionItemsPageResponse>(CURATOR_API.collectionsByDefinitionIdItems(definitionId), {
       params: collectionItemsQueryParams(query),
     });
   }
 
   linkConsoleDevice(consoleId: string, deviceId: string): Observable<void> {
     const body: DeviceLinkRequest = { device_id: deviceId };
-    return this.http.put<void>(CuratorApi.consolesByConsoleIdDeviceLink(consoleId), body);
+    return this.http.put<void>(CURATOR_API.consolesByConsoleIdDeviceLink(consoleId), body);
   }
 
   unlinkConsoleDevice(consoleId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.consolesByConsoleIdDeviceLink(consoleId));
+    return this.http.delete<void>(CURATOR_API.consolesByConsoleIdDeviceLink(consoleId));
   }
 
   removeDefinitionItem(definitionId: string, gameId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.collectionsByDefinitionIdItemsByGameId(definitionId, gameId));
+    return this.http.delete<void>(CURATOR_API.collectionsByDefinitionIdItemsByGameId(definitionId, gameId));
   }
 
   updateDefinition(definitionId: string, body: UpdateDefinitionRequest): Observable<DefinitionDetailResponse> {
-    return this.http.patch<DefinitionDetailResponse>(CuratorApi.collectionsByDefinitionId(definitionId), body);
+    return this.http.patch<DefinitionDetailResponse>(CURATOR_API.collectionsByDefinitionId(definitionId), body);
   }
 
   deleteDefinition(definitionId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.collectionsByDefinitionId(definitionId));
+    return this.http.delete<void>(CURATOR_API.collectionsByDefinitionId(definitionId));
   }
 
   setDefinitionVisibility(definitionId: string, visibility: CollectionVisibility): Observable<DefinitionResponse> {
-    return this.http.put<DefinitionResponse>(CuratorApi.collectionsByDefinitionIdVisibility(definitionId), { visibility });
+    return this.http.put<DefinitionResponse>(CURATOR_API.collectionsByDefinitionIdVisibility(definitionId), { visibility });
   }
 
   followDefinition(definitionId: string): Observable<void> {
-    return this.http.post<void>(CuratorApi.collectionsByDefinitionIdFollow(definitionId), {});
+    return this.http.post<void>(CURATOR_API.collectionsByDefinitionIdFollow(definitionId), {});
   }
 
   unfollowDefinition(definitionId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.collectionsByDefinitionIdFollow(definitionId));
+    return this.http.delete<void>(CURATOR_API.collectionsByDefinitionIdFollow(definitionId));
   }
 
   getPublicCollection(shareSlug: string): Observable<PublicCollectionResponse> {
-    return this.http.get<PublicCollectionResponse>(CuratorApi.publicCollectionsByShareSlug(shareSlug));
+    return this.http.get<PublicCollectionResponse>(CURATOR_API.publicCollectionsByShareSlug(shareSlug));
   }
 
   runDefinition(
@@ -306,70 +307,70 @@ export class CuratorService {
   ): Observable<CollectionRunResponse> {
     let params = new HttpParams();
     if (options.limit !== undefined) {
-      params = params.set(CuratorQueryParams.limit, options.limit);
+      params = params.set(CURATOR_QUERY_PARAMS.limit, options.limit);
     }
     if (options.offset !== undefined) {
-      params = params.set(CuratorQueryParams.offset, options.offset);
+      params = params.set(CURATOR_QUERY_PARAMS.offset, options.offset);
     }
-    return this.http.post<CollectionRunResponse>(CuratorApi.collectionsByDefinitionIdRuns(definitionId), {}, { params });
+    return this.http.post<CollectionRunResponse>(CURATOR_API.collectionsByDefinitionIdRuns(definitionId), {}, { params });
   }
 
   createConsole(body: ConsoleRequest): Observable<ConsoleResponse> {
-    return this.http.post<ConsoleResponse>(CuratorApi.consoles, body);
+    return this.http.post<ConsoleResponse>(CURATOR_API.consoles, body);
   }
 
   listConsoles(): Observable<ConsoleResponse[]> {
-    return this.http.get<ConsoleResponse[]>(CuratorApi.consoles);
+    return this.http.get<ConsoleResponse[]>(CURATOR_API.consoles);
   }
 
   getConsole(consoleId: string): Observable<ConsoleResponse> {
-    return this.http.get<ConsoleResponse>(CuratorApi.consolesByConsoleId(consoleId));
+    return this.http.get<ConsoleResponse>(CURATOR_API.consolesByConsoleId(consoleId));
   }
 
   updateConsole(consoleId: string, body: ConsoleUpdateRequest): Observable<ConsoleResponse> {
-    return this.http.patch<ConsoleResponse>(CuratorApi.consolesByConsoleId(consoleId), body);
+    return this.http.patch<ConsoleResponse>(CURATOR_API.consolesByConsoleId(consoleId), body);
   }
 
   deleteConsole(consoleId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.consolesByConsoleId(consoleId));
+    return this.http.delete<void>(CURATOR_API.consolesByConsoleId(consoleId));
   }
 
   getConsoleInstallMap(consoleId: string): Observable<ConsoleInstallMapResponse> {
-    return this.http.get<ConsoleInstallMapResponse>(CuratorApi.consolesByConsoleIdInstallMap(consoleId));
+    return this.http.get<ConsoleInstallMapResponse>(CURATOR_API.consolesByConsoleIdInstallMap(consoleId));
   }
 
   setConsoleInstall(consoleId: string, gameId: string, installed: boolean): Observable<ConsoleInstallResponse> {
-    return this.http.put<ConsoleInstallResponse>(CuratorApi.consolesByConsoleIdInstallsByGameId(consoleId, gameId), {
+    return this.http.put<ConsoleInstallResponse>(CURATOR_API.consolesByConsoleIdInstallsByGameId(consoleId, gameId), {
       installed,
     });
   }
 
   createStorageDevice(body: StorageDeviceRequest): Observable<StorageDeviceResponse> {
-    return this.http.post<StorageDeviceResponse>(CuratorApi.storageDevices, body);
+    return this.http.post<StorageDeviceResponse>(CURATOR_API.storageDevices, body);
   }
 
   listStorageDevices(): Observable<StorageDeviceResponse[]> {
-    return this.http.get<StorageDeviceResponse[]>(CuratorApi.storageDevices);
+    return this.http.get<StorageDeviceResponse[]>(CURATOR_API.storageDevices);
   }
 
   getStorageDevice(deviceId: string): Observable<StorageDeviceResponse> {
-    return this.http.get<StorageDeviceResponse>(CuratorApi.storageDevicesByDeviceId(deviceId));
+    return this.http.get<StorageDeviceResponse>(CURATOR_API.storageDevicesByDeviceId(deviceId));
   }
 
   updateStorageDevice(deviceId: string, body: StorageDeviceUpdateRequest): Observable<StorageDeviceResponse> {
-    return this.http.patch<StorageDeviceResponse>(CuratorApi.storageDevicesByDeviceId(deviceId), body);
+    return this.http.patch<StorageDeviceResponse>(CURATOR_API.storageDevicesByDeviceId(deviceId), body);
   }
 
   deleteStorageDevice(deviceId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.storageDevicesByDeviceId(deviceId));
+    return this.http.delete<void>(CURATOR_API.storageDevicesByDeviceId(deviceId));
   }
 
   attachStorageDevice(deviceId: string, consoleId: string): Observable<StorageDeviceResponse> {
-    return this.http.put<StorageDeviceResponse>(CuratorApi.storageDevicesByDeviceIdAttachByConsoleId(deviceId, consoleId), {});
+    return this.http.put<StorageDeviceResponse>(CURATOR_API.storageDevicesByDeviceIdAttachByConsoleId(deviceId, consoleId), {});
   }
 
   detachStorageDevice(deviceId: string): Observable<StorageDeviceResponse> {
-    return this.http.delete<StorageDeviceResponse>(CuratorApi.storageDevicesByDeviceIdAttach(deviceId));
+    return this.http.delete<StorageDeviceResponse>(CURATOR_API.storageDevicesByDeviceIdAttach(deviceId));
   }
 
   setStorageDeviceInstall(
@@ -378,186 +379,186 @@ export class CuratorService {
     installed: boolean,
   ): Observable<StorageDeviceInstallResponse> {
     return this.http.put<StorageDeviceInstallResponse>(
-      CuratorApi.storageDevicesByDeviceIdInstallsByGameId(deviceId, gameId),
+      CURATOR_API.storageDevicesByDeviceIdInstallsByGameId(deviceId, gameId),
       { installed },
     );
   }
 
   getMeasuredSizes(gameId: string): Observable<MeasuredSizeResponse[]> {
-    return this.http.get<MeasuredSizeResponse[]>(CuratorApi.gamesByGameIdMeasuredSizes(gameId));
+    return this.http.get<MeasuredSizeResponse[]>(CURATOR_API.gamesByGameIdMeasuredSizes(gameId));
   }
 
   setMeasuredSize(gameId: string, platform: string, sizeGb: number): Observable<MeasuredSizeResponse> {
-    return this.http.put<MeasuredSizeResponse>(CuratorApi.gamesByGameIdMeasuredSizesByPlatform(gameId, platform), {
+    return this.http.put<MeasuredSizeResponse>(CURATOR_API.gamesByGameIdMeasuredSizesByPlatform(gameId, platform), {
       size_gb: sizeGb,
     });
   }
 
   refreshLibrary(): Observable<LibraryRefreshResponse> {
-    return this.http.post<LibraryRefreshResponse>(CuratorApi.libraryRefresh, {});
+    return this.http.post<LibraryRefreshResponse>(CURATOR_API.libraryRefresh, {});
   }
 
   getLibraryRefreshStatus(runId: string): Observable<LibraryRefreshStatusResponse> {
-    return this.http.get<LibraryRefreshStatusResponse>(CuratorApi.libraryRefreshByRunId(runId));
+    return this.http.get<LibraryRefreshStatusResponse>(CURATOR_API.libraryRefreshByRunId(runId));
   }
 
   getLibrary(query: LibraryQuery = {}): Observable<LibraryPageResponse> {
-    return this.http.get<LibraryPageResponse>(CuratorApi.library, { params: libraryQueryParams(query) });
+    return this.http.get<LibraryPageResponse>(CURATOR_API.library, { params: libraryQueryParams(query) });
   }
 
   manualAddCandidates(q: string, includeStore: boolean, limit: number): Observable<ManualCandidatesResponse> {
-    let params = new HttpParams().set(CuratorQueryParams.q, q).set(CuratorQueryParams.limit, limit);
+    let params = new HttpParams().set(CURATOR_QUERY_PARAMS.q, q).set(CURATOR_QUERY_PARAMS.limit, limit);
     if (includeStore) {
-      params = params.set(CuratorQueryParams.includeStore, true);
+      params = params.set(CURATOR_QUERY_PARAMS.includeStore, true);
     }
-    return this.http.get<ManualCandidatesResponse>(CuratorApi.libraryManualCandidates, { params });
+    return this.http.get<ManualCandidatesResponse>(CURATOR_API.libraryManualCandidates, { params });
   }
 
   addManualGame(body: ManualGameRequest): Observable<void> {
-    return this.http.post<void>(CuratorApi.libraryManual, body);
+    return this.http.post<void>(CURATOR_API.libraryManual, body);
   }
 
   removeManualGame(gameId: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.libraryManualByGameId(gameId));
+    return this.http.delete<void>(CURATOR_API.libraryManualByGameId(gameId));
   }
 
   getLibraryGenres(): Observable<LibraryGenresResponse> {
-    return this.http.get<LibraryGenresResponse>(CuratorApi.libraryGenres);
+    return this.http.get<LibraryGenresResponse>(CURATOR_API.libraryGenres);
   }
 
   getEnrichmentKeyStatus(): Observable<EnrichmentKeyStatusResponse> {
-    return this.http.get<EnrichmentKeyStatusResponse>(CuratorApi.meEnrichmentKeys);
+    return this.http.get<EnrichmentKeyStatusResponse>(CURATOR_API.meEnrichmentKeys);
   }
 
   setRawgKey(apiKey: string): Observable<void> {
-    return this.http.put<void>(CuratorApi.meEnrichmentKeysRawg, { api_key: apiKey });
+    return this.http.put<void>(CURATOR_API.meEnrichmentKeysRawg, { api_key: apiKey });
   }
 
   deleteRawgKey(): Observable<void> {
-    return this.http.delete<void>(CuratorApi.meEnrichmentKeysRawg);
+    return this.http.delete<void>(CURATOR_API.meEnrichmentKeysRawg);
   }
 
   setOpenCriticKey(apiKey: string): Observable<void> {
-    return this.http.put<void>(CuratorApi.meEnrichmentKeysOpencritic, { api_key: apiKey });
+    return this.http.put<void>(CURATOR_API.meEnrichmentKeysOpencritic, { api_key: apiKey });
   }
 
   deleteOpenCriticKey(): Observable<void> {
-    return this.http.delete<void>(CuratorApi.meEnrichmentKeysOpencritic);
+    return this.http.delete<void>(CURATOR_API.meEnrichmentKeysOpencritic);
   }
 
   getPsnPreferences(): Observable<PsnPreferencesResponse> {
-    return this.http.get<PsnPreferencesResponse>(CuratorApi.mePsnPreferences);
+    return this.http.get<PsnPreferencesResponse>(CURATOR_API.mePsnPreferences);
   }
 
   setPsnPreferences(body: PsnPreferencesRequest): Observable<void> {
-    return this.http.put<void>(CuratorApi.mePsnPreferences, body);
+    return this.http.put<void>(CURATOR_API.mePsnPreferences, body);
   }
 
   getTrophySummary(): Observable<TrophySummaryResponse> {
-    return this.http.get<TrophySummaryResponse>(CuratorApi.trophiesSummary);
+    return this.http.get<TrophySummaryResponse>(CURATOR_API.trophiesSummary);
   }
 
   getIdentity(): Observable<IdentityResponse> {
-    return this.http.get<IdentityResponse>(CuratorApi.identity);
+    return this.http.get<IdentityResponse>(CURATOR_API.identity);
   }
 
   getPresence(): Observable<PresenceResponse> {
-    return this.http.get<PresenceResponse>(CuratorApi.presence);
+    return this.http.get<PresenceResponse>(CURATOR_API.presence);
   }
 
   getDevices(): Observable<DevicesResponse> {
-    return this.http.get<DevicesResponse>(CuratorApi.devices);
+    return this.http.get<DevicesResponse>(CURATOR_API.devices);
   }
 
   getMyActions(): Observable<AccountActionsResponse> {
-    return this.http.get<AccountActionsResponse>(CuratorApi.meActions);
+    return this.http.get<AccountActionsResponse>(CURATOR_API.meActions);
   }
 
   getProfileSettings(): Observable<ProfileSettingsResponse> {
-    return this.http.get<ProfileSettingsResponse>(CuratorApi.meProfileSettings);
+    return this.http.get<ProfileSettingsResponse>(CURATOR_API.meProfileSettings);
   }
 
   setProfileSettings(body: ProfileSettingsRequest): Observable<ProfileSettingsResponse> {
-    return this.http.put<ProfileSettingsResponse>(CuratorApi.meProfileSettings, body);
+    return this.http.put<ProfileSettingsResponse>(CURATOR_API.meProfileSettings, body);
   }
 
   getRefreshSchedule(): Observable<RefreshScheduleResponse> {
-    return this.http.get<RefreshScheduleResponse>(CuratorApi.meRefreshSchedule);
+    return this.http.get<RefreshScheduleResponse>(CURATOR_API.meRefreshSchedule);
   }
 
   setRefreshSchedule(body: RefreshScheduleRequest): Observable<RefreshScheduleResponse> {
-    return this.http.put<RefreshScheduleResponse>(CuratorApi.meRefreshSchedule, body);
+    return this.http.put<RefreshScheduleResponse>(CURATOR_API.meRefreshSchedule, body);
   }
 
   deleteRefreshSchedule(): Observable<void> {
-    return this.http.delete<void>(CuratorApi.meRefreshSchedule);
+    return this.http.delete<void>(CURATOR_API.meRefreshSchedule);
   }
 
   listProfileLinkSites(): Observable<ProfileLinkSiteResponse[]> {
-    return this.http.get<ProfileLinkSiteResponse[]>(CuratorApi.meProfileLinkSites);
+    return this.http.get<ProfileLinkSiteResponse[]>(CURATOR_API.meProfileLinkSites);
   }
 
   getProfileLinks(): Observable<ProfileLinkResponse[]> {
-    return this.http.get<ProfileLinkResponse[]>(CuratorApi.meProfileLinks);
+    return this.http.get<ProfileLinkResponse[]>(CURATOR_API.meProfileLinks);
   }
 
   setProfileLink(siteKey: string, handle: string): Observable<ProfileLinkResponse> {
-    return this.http.put<ProfileLinkResponse>(CuratorApi.meProfileLinksBySiteKey(siteKey), { handle });
+    return this.http.put<ProfileLinkResponse>(CURATOR_API.meProfileLinksBySiteKey(siteKey), { handle });
   }
 
   deleteProfileLink(siteKey: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.meProfileLinksBySiteKey(siteKey));
+    return this.http.delete<void>(CURATOR_API.meProfileLinksBySiteKey(siteKey));
   }
 
   getUserProfile(sub: string): Observable<PublicProfileResponse> {
-    return this.http.get<PublicProfileResponse>(CuratorApi.usersBySubProfile(sub));
+    return this.http.get<PublicProfileResponse>(CURATOR_API.usersBySubProfile(sub));
   }
 
   followUser(sub: string): Observable<void> {
-    return this.http.post<void>(CuratorApi.usersBySubFollow(sub), {});
+    return this.http.post<void>(CURATOR_API.usersBySubFollow(sub), {});
   }
 
   unfollowUser(sub: string): Observable<void> {
-    return this.http.delete<void>(CuratorApi.usersBySubFollow(sub));
+    return this.http.delete<void>(CURATOR_API.usersBySubFollow(sub));
   }
 
-  getFollowers(sub: string, limit = environment.followListPageSize, offset = 0): Observable<FollowListResponse> {
-    const params = new HttpParams().set(CuratorQueryParams.limit, limit).set(CuratorQueryParams.offset, offset);
-    return this.http.get<FollowListResponse>(CuratorApi.usersBySubFollowers(sub), { params });
+  getFollowers(sub: string, limit = ENVIRONMENT.followListPageSize, offset = 0): Observable<FollowListResponse> {
+    const params = new HttpParams().set(CURATOR_QUERY_PARAMS.limit, limit).set(CURATOR_QUERY_PARAMS.offset, offset);
+    return this.http.get<FollowListResponse>(CURATOR_API.usersBySubFollowers(sub), { params });
   }
 
-  getFollowing(sub: string, limit = environment.followListPageSize, offset = 0): Observable<FollowListResponse> {
-    const params = new HttpParams().set(CuratorQueryParams.limit, limit).set(CuratorQueryParams.offset, offset);
-    return this.http.get<FollowListResponse>(CuratorApi.usersBySubFollowing(sub), { params });
+  getFollowing(sub: string, limit = ENVIRONMENT.followListPageSize, offset = 0): Observable<FollowListResponse> {
+    const params = new HttpParams().set(CURATOR_QUERY_PARAMS.limit, limit).set(CURATOR_QUERY_PARAMS.offset, offset);
+    return this.http.get<FollowListResponse>(CURATOR_API.usersBySubFollowing(sub), { params });
   }
 
   getUserLibrary(sub: string, query: LibraryQuery = {}): Observable<ProfileLibraryPageResponse> {
-    return this.http.get<ProfileLibraryPageResponse>(CuratorApi.usersBySubLibrary(sub), {
+    return this.http.get<ProfileLibraryPageResponse>(CURATOR_API.usersBySubLibrary(sub), {
       params: libraryQueryParams(query),
     });
   }
 
   getUserLibraryGenres(sub: string): Observable<LibraryGenresResponse> {
-    return this.http.get<LibraryGenresResponse>(CuratorApi.usersBySubLibraryGenres(sub));
+    return this.http.get<LibraryGenresResponse>(CURATOR_API.usersBySubLibraryGenres(sub));
   }
 
   getUserCollections(sub: string): Observable<ProfileDefinitionResponse[]> {
-    return this.http.get<ProfileDefinitionResponse[]>(CuratorApi.usersBySubCollections(sub));
+    return this.http.get<ProfileDefinitionResponse[]>(CURATOR_API.usersBySubCollections(sub));
   }
 
   getMe(): Observable<MeResponse> {
-    return this.http.get<MeResponse>(CuratorApi.me);
+    return this.http.get<MeResponse>(CURATOR_API.me);
   }
 
   startEnrichmentRun(): Observable<EnrichmentRunResponse> {
-    return this.http.post<EnrichmentRunResponse>(CuratorApi.enrichmentRuns, {});
+    return this.http.post<EnrichmentRunResponse>(CURATOR_API.enrichmentRuns, {});
   }
 
   getLatestEnrichmentRun(): Observable<EnrichmentRunStatusResponse> {
-    return this.http.get<EnrichmentRunStatusResponse>(CuratorApi.enrichmentRunsLatest);
+    return this.http.get<EnrichmentRunStatusResponse>(CURATOR_API.enrichmentRunsLatest);
   }
 
   getEnrichmentRunStatus(runId: string): Observable<EnrichmentRunStatusResponse> {
-    return this.http.get<EnrichmentRunStatusResponse>(CuratorApi.enrichmentRunsByRunId(runId));
+    return this.http.get<EnrichmentRunStatusResponse>(CURATOR_API.enrichmentRunsByRunId(runId));
   }
 }

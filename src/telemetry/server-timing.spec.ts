@@ -7,7 +7,7 @@ import {
   TRACE_PARENT_VERSION,
   exposeTraceParentToBrowser,
 } from './server-timing';
-import { HEX_ENCODING, SPAN_ID_BYTES, TRACE_ID_BYTES, W3cTraceFlagsHex } from '../testing/w3c-trace-context-constants';
+import { HEX_ENCODING, SPAN_ID_BYTES, TRACE_ID_BYTES, W3C_TRACE_FLAGS_HEX } from '../testing/w3c-trace-context-constants';
 
 const { getActiveSpan } = vi.hoisted(() => ({ getActiveSpan: vi.fn() }));
 
@@ -15,9 +15,6 @@ vi.mock('@opentelemetry/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@opentelemetry/api')>();
   return { ...actual, trace: { ...actual.trace, getActiveSpan } };
 });
-
-const SAMPLED_FLAG = W3cTraceFlagsHex.sampled;
-const UNSAMPLED_FLAG = W3cTraceFlagsHex.unsampled;
 
 function makeRes() {
   const headers: Record<string, string> = {};
@@ -60,7 +57,7 @@ describe('exposeTraceParentToBrowser', () => {
 
     exposeTraceParentToBrowser(REQ, res, next);
 
-    expect(res.headers[SERVER_TIMING_HEADER]).toBe(traceParentEntry(spanContext, SAMPLED_FLAG));
+    expect(res.headers[SERVER_TIMING_HEADER]).toBe(traceParentEntry(spanContext, W3C_TRACE_FLAGS_HEX.sampled));
   });
 
   it('encodes an unsampled span with the 00 flag rather than omitting it', () => {
@@ -70,7 +67,7 @@ describe('exposeTraceParentToBrowser', () => {
 
     exposeTraceParentToBrowser(REQ, res, vi.fn() as NextFunction);
 
-    expect(res.headers[SERVER_TIMING_HEADER]).toBe(traceParentEntry(spanContext, UNSAMPLED_FLAG));
+    expect(res.headers[SERVER_TIMING_HEADER]).toBe(traceParentEntry(spanContext, W3C_TRACE_FLAGS_HEX.unsampled));
   });
 
   it('sets no header when there is no active span', () => {
@@ -107,7 +104,7 @@ describe('exposeTraceParentToBrowser', () => {
 
     exposeTraceParentToBrowser(REQ, res, vi.fn() as NextFunction);
 
-    expect(res.headers[SERVER_TIMING_HEADER]).toBe(`${existingEntry}, ${traceParentEntry(spanContext, SAMPLED_FLAG)}`);
+    expect(res.headers[SERVER_TIMING_HEADER]).toBe(`${existingEntry}, ${traceParentEntry(spanContext, W3C_TRACE_FLAGS_HEX.sampled)}`);
   });
 
   it('always continues the middleware chain', () => {

@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 
+const TEMPLATE_URL = './page-size.component.html';
+
 @Component({
   selector: 'app-page-size',
-  templateUrl: './page-size.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex items-center shrink-0' },
 })

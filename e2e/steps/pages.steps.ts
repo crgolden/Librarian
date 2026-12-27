@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { AppUrls } from '../../src/app/app-paths';
+import { APP_URLS } from '../../src/app/app-paths';
 import { Given, Then, When } from './fixtures.js';
 
-const FAQ_URL = new RegExp(`${AppUrls.faq}$`);
-const PRIVACY_URL = new RegExp(`${AppUrls.privacy}$`);
+const FAQ_URL = new RegExp(`${APP_URLS.faq}$`);
+const PRIVACY_URL = new RegExp(`${APP_URLS.privacy}$`);
 
 async function jumpToAQuestion(page: Page): Promise<void> {
   const tocLink = page.locator('#toc-link-3');
@@ -12,23 +12,23 @@ async function jumpToAQuestion(page: Page): Promise<void> {
 }
 
 Given('I have the FAQ open', async ({ page }) => {
-  await page.goto(AppUrls.faq);
+  await page.goto(APP_URLS.faq);
 });
 
 Given('I have jumped to a question in the FAQ', async ({ page }) => {
-  await page.goto(AppUrls.faq);
+  await page.goto(APP_URLS.faq);
   await jumpToAQuestion(page);
   await expect(page.locator('#faq-get-npsso')).toBeInViewport();
 });
 
 When('I read the FAQ', async ({ page }) => {
-  await page.goto(AppUrls.faq);
+  await page.goto(APP_URLS.faq);
   await expect(page.locator('#page-title')).toBeVisible();
   await expect(page.locator('#faq-npsso-token')).toBeVisible();
 });
 
 When('I read the privacy policy', async ({ page }) => {
-  await page.goto(AppUrls.privacy);
+  await page.goto(APP_URLS.privacy);
   await expect(page.locator('#page-title')).toBeVisible();
   await expect(page.locator('#privacy-not-collected')).toBeVisible();
 });

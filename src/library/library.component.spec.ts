@@ -10,28 +10,28 @@ import { SUMMARY_TITLE_DISPLAY_CAP } from './library-summary';
 import { LIBRARY_PLATFORM_ID_PREFIX } from './library-ids';
 import { pageSizeChoicesUpTo, writePageSize } from '../shared/page-size/page-size.preference';
 import {
-  JobStatuses,
-  LibraryEntrySources,
+  JOB_STATUSES,
+  LIBRARY_ENTRY_SOURCES,
   LibraryGameResponse,
-  LibraryHiddenFilters,
+  LIBRARY_HIDDEN_FILTERS,
   LibraryPageResponse,
-  LibrarySortFields,
+  LIBRARY_SORT_FIELDS,
   ProfileLibraryGameResponse,
   PsPlusRotationSummaryResponse,
-  RefreshCadences,
+  REFRESH_CADENCES,
   RefreshScheduleResponse,
-  SchedulePausedReasons,
-  SortDirections,
+  SCHEDULE_PAUSED_REASONS,
+  SORT_DIRECTIONS,
   type StoreUnavailableReason,
-  StoreUnavailableReasons,
-  TrophyMatches,
-  TrophyProgressReasons,
+  STORE_UNAVAILABLE_REASONS,
+  TROPHY_MATCHES,
+  TROPHY_PROGRESS_REASONS,
   TrophyProgressResponse,
-  TrophyProgressStates,
+  TROPHY_PROGRESS_STATES,
 } from '../curator/curator.models';
 import { AuthService } from '../auth/auth.service';
-import { CuratorApi, CuratorQueryParams } from '../curator/curator-api';
-import { AccountAnchors, AppPaths, AppUrls, RouteDataKeys, RouteParams, catalogGameUrl } from '../app/app-paths';
+import { CURATOR_API, CURATOR_QUERY_PARAMS } from '../curator/curator-api';
+import { ACCOUNT_ANCHORS, APP_PATHS, APP_URLS, ROUTE_DATA_KEYS, ROUTE_PARAMS, catalogGameUrl } from '../app/app-paths';
 import {
   ALL_GENRES_LABEL,
   EMPTY_OWN_LIBRARY_MESSAGE,
@@ -47,10 +47,28 @@ import {
   USER_LIBRARY_LOAD_ERROR,
   VIEWER_TROPHY_TITLE,
 } from './library.messages';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { HttpMethods } from '../bff/http-headers';
-import { environment } from '../environments/environment';
-import { newCount, newCountCeiling, newHttpsAddress, newId, newPercent, newText, newUtcInstant, randomIntBetween } from '@crgolden/modules/testing';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { HTTP_METHODS } from '../bff/http-headers';
+import { ENVIRONMENT } from '../environments/environment';
+import {
+  newCount,
+  newCountCeiling,
+  newHttpsAddress,
+  newId,
+  newPercent,
+  newPositiveBelow,
+  newSeveralPagesBelow,
+  newText,
+  newUtcInstant,
+} from '@crgolden/modules/testing';
+
+const NO_TITLES = 0;
+
+const SINGLE_TITLE = 1;
+
+const NO_FAILURES = 0;
+
+const FIRST_OFFSET = 0;
 
 const GAME_ID = newId();
 const OTHER_GAME_ID = newId();
@@ -89,9 +107,9 @@ function okLibrary(
   total = games.length,
   genres: string[] = [],
   schedule: RefreshScheduleResponse | null = null,
-  extras: Partial<Extract<ResolvedLibrary, { status: typeof ResolvedStatuses.ok }>> = {},
+  extras: Partial<Extract<ResolvedLibrary, { status: typeof RESOLVED_STATUSES.ok }>> = {},
 ): ResolvedLibrary {
-  return { status: ResolvedStatuses.ok, games, total, genres, schedule, trophyProgress: null, hiddenCount: 0, psPlus: null, ...extras };
+  return { status: RESOLVED_STATUSES.ok, games, total, genres, schedule, trophyProgress: null, hiddenCount: NO_TITLES, psPlus: null, ...extras };
 }
 
 let queryParams$: BehaviorSubject<Params>;
@@ -104,8 +122,8 @@ function activatedRouteWithSub(
   queryParams$ = new BehaviorSubject<Params>(queryParams);
   return {
     snapshot: {
-      paramMap: convertToParamMap(sub !== null ? { [RouteParams.sub]: sub } : {}),
-      data: { [RouteDataKeys.library]: resolved },
+      paramMap: convertToParamMap(sub !== null ? { [ROUTE_PARAMS.sub]: sub } : {}),
+      data: { [ROUTE_DATA_KEYS.library]: resolved },
       queryParams,
     },
     queryParams: queryParams$.asObservable(),
@@ -145,7 +163,7 @@ function inputById(root: HTMLElement, id: string): HTMLInputElement {
 }
 
 function libraryRequestFor(inFlight: TestRequest[], term: string): TestRequest {
-  const request = inFlight.find((r) => r.request.params.get(CuratorQueryParams.q) === term);
+  const request = inFlight.find((r) => r.request.params.get(CURATOR_QUERY_PARAMS.q) === term);
   if (request === undefined) {
     throw new Error(`No library request searched for "${term}".`);
   }
@@ -158,14 +176,14 @@ async function failEveryRetry(
   retries: number,
 ): Promise<void> {
   for (let attempt = 0; attempt < retries; attempt++) {
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs + environment.libraryPollErrorRetryDelayMs);
-    mock.expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs + ENVIRONMENT.libraryPollErrorRetryDelayMs);
+    mock.expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
     fixture.detectChanges();
   }
 }
 
 function page(games: LibraryGameResponse[], total = games.length): LibraryPageResponse {
-  return { games, total, trophy_progress: { state: TrophyProgressStates.on, reason: null }, hidden_count: 0 };
+  return { games, total, trophy_progress: { state: TROPHY_PROGRESS_STATES.on, reason: null }, hidden_count: NO_TITLES };
 }
 
 function generatedToken(): string {
@@ -202,11 +220,11 @@ function headerFor(fixture: ComponentFixture<LibraryComponent>, columnId: string
 }
 
 function genreHeader(fixture: ComponentFixture<LibraryComponent>): SortableHeader {
-  return headerFor(fixture, LibrarySortFields.genre);
+  return headerFor(fixture, LIBRARY_SORT_FIELDS.genre);
 }
 
 function titleHeader(fixture: ComponentFixture<LibraryComponent>): SortableHeader {
-  return headerFor(fixture, LibrarySortFields.title);
+  return headerFor(fixture, LIBRARY_SORT_FIELDS.title);
 }
 
 function storeMatchDialog(root: HTMLElement): HTMLDialogElement {
@@ -246,13 +264,13 @@ function flushCandidates(
   answer: CandidatesAnswer,
   expectedIncludeStore: string | null = null,
 ): void {
-  const request = mock.expectOne((r) => r.url === CuratorApi.libraryManualCandidates);
-  expect(request.request.params.get(CuratorQueryParams.q)).toBe(expectedTerm);
-  expect(request.request.params.get(CuratorQueryParams.includeStore)).toBe(expectedIncludeStore);
+  const request = mock.expectOne((r) => r.url === CURATOR_API.libraryManualCandidates);
+  expect(request.request.params.get(CURATOR_QUERY_PARAMS.q)).toBe(expectedTerm);
+  expect(request.request.params.get(CURATOR_QUERY_PARAMS.includeStore)).toBe(expectedIncludeStore);
   request.flush({
     catalog: answer.catalog ?? [],
     store: answer.store ?? [],
-    already_owned: answer.already_owned ?? 0,
+    already_owned: answer.already_owned ?? NO_TITLES,
     store_consulted: answer.store_consulted ?? false,
     store_unavailable: answer.store_unavailable ?? null,
   });
@@ -262,7 +280,7 @@ function flushAddableSearch(
   mock: HttpTestingController,
   expectedTerm: string,
   addable: ReturnType<typeof catalogGame>[],
-  excludedOwned = 0,
+  excludedOwned = NO_TITLES,
 ): void {
   flushCandidates(mock, expectedTerm, { catalog: addable, already_owned: excludedOwned });
 }
@@ -294,10 +312,10 @@ const FULL_GAME: LibraryGameResponse = {
   rawg_enriched: true,
   opencritic_enriched: true,
   percent_completed: PERCENT_COMPLETED,
-  source: LibraryEntrySources.psn,
+  source: LIBRARY_ENTRY_SOURCES.psn,
   cover_image_url: COVER_URL,
   platforms: [PLATFORM_A, PLATFORM_B],
-  trophy_match: TrophyMatches.matched,
+  trophy_match: TROPHY_MATCHES.matched,
 };
 
 const MANUAL_GAME: LibraryGameResponse = {
@@ -305,13 +323,13 @@ const MANUAL_GAME: LibraryGameResponse = {
   game_id: MANUAL_GAME_ID,
   title: MANUAL_GAME_TITLE,
   psn_product_id: null,
-  source: LibraryEntrySources.manual,
+  source: LIBRARY_ENTRY_SOURCES.manual,
   platforms: [],
 };
 
 const NAVIGABLE_ROUTES = [
-  { path: AppPaths.catalog, children: [] },
-  { path: AppPaths.home, children: [] },
+  { path: APP_PATHS.catalog, children: [] },
+  { path: APP_PATHS.home, children: [] },
 ];
 
 describe('LibraryComponent', () => {
@@ -383,12 +401,12 @@ describe('LibraryComponent', () => {
 
   it('reports the next automatic refresh from the resolved schedule, and links to where it is changed', async () => {
     configureOwner(
-      okLibrary([FULL_GAME], 1, [], {
-        cadence: RefreshCadences.daily,
+      okLibrary([FULL_GAME], SINGLE_TITLE, [], {
+        cadence: REFRESH_CADENCES.daily,
         ps_plus_watch: false,
         next_run_at: NEXT_RUN_AT,
         last_run_at: null,
-        consecutive_failures: 0,
+        consecutive_failures: NO_FAILURES,
         paused_reason: null,
       }),
     );
@@ -399,19 +417,19 @@ describe('LibraryComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#library-schedule-next')).not.toBeNull();
-    expect(compiled.querySelector('#library-schedule-link')?.getAttribute('href')).toBe(AppUrls.account);
+    expect(compiled.querySelector('#library-schedule-link')?.getAttribute('href')).toBe(APP_URLS.account);
     expect(compiled.querySelector('#library-schedule-none')).toBeNull();
   });
 
   it('says a paused chain is paused, and sends the owner to the page that can resume it', async () => {
     configureOwner(
-      okLibrary([FULL_GAME], 1, [], {
-        cadence: RefreshCadences.weekly,
+      okLibrary([FULL_GAME], SINGLE_TITLE, [], {
+        cadence: REFRESH_CADENCES.weekly,
         ps_plus_watch: false,
         next_run_at: NEXT_RUN_AT,
         last_run_at: null,
         consecutive_failures: newCount(),
-        paused_reason: SchedulePausedReasons.tooManyConsecutiveFailures,
+        paused_reason: SCHEDULE_PAUSED_REASONS.tooManyConsecutiveFailures,
       }),
     );
     const fixture = TestBed.createComponent(LibraryComponent);
@@ -422,7 +440,7 @@ describe('LibraryComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#library-schedule-paused')).not.toBeNull();
     expect(compiled.querySelector('#library-schedule-paused')?.textContent).not.toContain(
-      SchedulePausedReasons.tooManyConsecutiveFailures,
+      SCHEDULE_PAUSED_REASONS.tooManyConsecutiveFailures,
     );
     expect(compiled.querySelector('#library-schedule-next')).toBeNull();
   });
@@ -451,12 +469,12 @@ describe('LibraryComponent', () => {
 
     clickById(compiled, 'library-manual-add-0');
 
-    const addReq = httpMock.expectOne(CuratorApi.libraryManual);
-    expect(addReq.request.method).toBe(HttpMethods.post);
+    const addReq = httpMock.expectOne(CURATOR_API.libraryManual);
+    expect(addReq.request.method).toBe(HTTP_METHODS.post);
     expect(addReq.request.body).toEqual({ game_id: MANUAL_GAME_ID });
     addReq.flush(null);
 
-    httpMock.expectOne((r) => r.url === CuratorApi.library).flush(page([FULL_GAME, MANUAL_GAME]));
+    httpMock.expectOne((r) => r.url === CURATOR_API.library).flush(page([FULL_GAME, MANUAL_GAME]));
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -471,11 +489,11 @@ describe('LibraryComponent', () => {
 
     clickById(compiled, 'library-manual-remove-0');
 
-    const removeReq = httpMock.expectOne(CuratorApi.libraryManualByGameId(MANUAL_GAME_ID));
-    expect(removeReq.request.method).toBe(HttpMethods.delete);
+    const removeReq = httpMock.expectOne(CURATOR_API.libraryManualByGameId(MANUAL_GAME_ID));
+    expect(removeReq.request.method).toBe(HTTP_METHODS.delete);
     removeReq.flush(null);
 
-    httpMock.expectOne((r) => r.url === CuratorApi.library).flush(page([]));
+    httpMock.expectOne((r) => r.url === CURATOR_API.library).flush(page([]));
     fixture.detectChanges();
     await fixture.whenStable();
   });
@@ -494,8 +512,8 @@ describe('LibraryComponent', () => {
     fixture.detectChanges();
 
     clickById(compiled, 'library-manual-add-0');
-    httpMock.expectOne(CuratorApi.libraryManual).flush(null);
-    httpMock.expectOne((r) => r.url === CuratorApi.library).flush(page([FULL_GAME]));
+    httpMock.expectOne(CURATOR_API.libraryManual).flush(null);
+    httpMock.expectOne((r) => r.url === CURATOR_API.library).flush(page([FULL_GAME]));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -518,7 +536,7 @@ describe('LibraryComponent', () => {
 
     clickById(compiled, 'library-manual-add-0');
     httpMock
-      .expectOne(CuratorApi.libraryManual)
+      .expectOne(CURATOR_API.libraryManual)
       .flush({ detail: newText() },statusOf(HttpStatusCode.Conflict));
     fixture.detectChanges();
 
@@ -556,13 +574,13 @@ describe('LibraryComponent', () => {
 
     searchBox.value = BROAD_SEARCH_TERM;
     searchBox.dispatchEvent(new Event('input'));
-    await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
 
     searchBox.value = NARROW_SEARCH_TERM;
     searchBox.dispatchEvent(new Event('input'));
-    await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
 
-    const inFlight = httpMock.match((r) => r.url === CuratorApi.library);
+    const inFlight = httpMock.match((r) => r.url === CURATOR_API.library);
     const broad = libraryRequestFor(inFlight, BROAD_SEARCH_TERM);
     const narrow = libraryRequestFor(inFlight, NARROW_SEARCH_TERM);
 
@@ -617,7 +635,7 @@ describe('LibraryComponent', () => {
     expect(compiled.querySelectorAll('#library-manual-results li')).toHaveLength(0);
     expect(compiled.querySelector('#library-manual-check-store')).not.toBeNull();
     expect(compiled.querySelector('#library-manual-not-yours')).toBeNull();
-    httpMock.expectNone((r) => r.url === CuratorApi.libraryManualCandidates);
+    httpMock.expectNone((r) => r.url === CURATOR_API.libraryManualCandidates);
   });
 
   it('reaches the Store even when the catalog returned matches that were not the right game', async () => {
@@ -693,12 +711,12 @@ describe('LibraryComponent', () => {
 
     clickById(compiled, 'library-store-accept-0');
 
-    const addReq = httpMock.expectOne(CuratorApi.libraryManual);
-    expect(addReq.request.method).toBe(HttpMethods.post);
+    const addReq = httpMock.expectOne(CURATOR_API.libraryManual);
+    expect(addReq.request.method).toBe(HTTP_METHODS.post);
     expect(addReq.request.body).toEqual({ store_hit: { query: searchedTitle, id: conceptId } });
     addReq.flush(null);
 
-    httpMock.expectOne((r) => r.url === CuratorApi.library).flush(page([FULL_GAME, MANUAL_GAME]));
+    httpMock.expectOne((r) => r.url === CURATOR_API.library).flush(page([FULL_GAME, MANUAL_GAME]));
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -727,7 +745,7 @@ describe('LibraryComponent', () => {
 
     expect(storeMatchDialog(compiled).open).toBe(false);
     expect(compiled.querySelector('#library-store-candidate-name-0')).toBeNull();
-    httpMock.expectNone(CuratorApi.libraryManual);
+    httpMock.expectNone(CURATOR_API.libraryManual);
   });
 
   it('reports an unlinked account as a state rather than a failure when the Store cannot be checked', async () => {
@@ -741,7 +759,7 @@ describe('LibraryComponent', () => {
     fixture.detectChanges();
     clickById(compiled, 'library-manual-search-submit');
 
-    flushCandidates(httpMock, searchedTitle, { store_unavailable: StoreUnavailableReasons.noPsnLink });
+    flushCandidates(httpMock, searchedTitle, { store_unavailable: STORE_UNAVAILABLE_REASONS.noPsnLink });
     fixture.detectChanges();
 
     expect(compiled.querySelector('#library-store-unlinked')).not.toBeNull();
@@ -780,105 +798,105 @@ describe('LibraryComponent', () => {
     fixture.nativeElement.querySelector('button').click();
     fixture.detectChanges();
 
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID))
-      .flush({ run_id: RUN_ID, status: JobStatuses.running, error: null, result_summary: null });
+      .expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID))
+      .flush({ run_id: RUN_ID, status: JOB_STATUSES.running, error: null, result_summary: null });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID))
-      .flush({ run_id: RUN_ID, status: JobStatuses.succeeded, error: null, result_summary: null });
+      .expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID))
+      .flush({ run_id: RUN_ID, status: JOB_STATUSES.succeeded, error: null, result_summary: null });
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#library-refresh-succeeded')).not.toBeNull();
 
-    httpMock.expectOne((req) => req.url === CuratorApi.library).flush(page([]));
-    httpMock.expectOne(CuratorApi.libraryGenres).flush({ genres: [] });
+    httpMock.expectOne((req) => req.url === CURATOR_API.library).flush(page([]));
+    httpMock.expectOne(CURATOR_API.libraryGenres).flush({ genres: [] });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectNone(CuratorApi.libraryRefreshByRunId(RUN_ID));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectNone(CURATOR_API.libraryRefreshByRunId(RUN_ID));
   });
 
   it('shows the job error message on a failed refresh', async () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID))
-      .flush({ run_id: RUN_ID, status: JobStatuses.failed, error: REFRESH_FAILURE, result_summary: null });
+      .expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID))
+      .flush({ run_id: RUN_ID, status: JOB_STATUSES.failed, error: REFRESH_FAILURE, result_summary: null });
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(REFRESH_FAILURE);
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectNone(CuratorApi.libraryRefreshByRunId(RUN_ID));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectNone(CURATOR_API.libraryRefreshByRunId(RUN_ID));
   });
 
   it('explains a cancelled refresh as a terminal state rather than an unexpected status', async () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID))
-      .flush({ run_id: RUN_ID, status: JobStatuses.cancelled, error: null, result_summary: null });
+      .expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID))
+      .flush({ run_id: RUN_ID, status: JOB_STATUSES.cancelled, error: null, result_summary: null });
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#library-refresh-cancelled')).not.toBeNull();
     expect(compiled.querySelector('#library-refresh-unexpected')).toBeNull();
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectNone(CuratorApi.libraryRefreshByRunId(RUN_ID));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectNone(CURATOR_API.libraryRefreshByRunId(RUN_ID));
   });
 
   it('retries a single transient poll failure instead of losing track of the job', async () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(REFRESH_JOB_LOST_ERROR);
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs + environment.libraryPollErrorRetryDelayMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs + ENVIRONMENT.libraryPollErrorRetryDelayMs);
     httpMock
-      .expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID))
-      .flush({ run_id: RUN_ID, status: JobStatuses.succeeded, error: null, result_summary: null });
+      .expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID))
+      .flush({ run_id: RUN_ID, status: JOB_STATUSES.succeeded, error: null, result_summary: null });
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#library-refresh-succeeded')).not.toBeNull();
 
-    httpMock.expectOne((req) => req.url === CuratorApi.library).flush(page([]));
-    httpMock.expectOne(CuratorApi.libraryGenres).flush({ genres: [] });
+    httpMock.expectOne((req) => req.url === CURATOR_API.library).flush(page([]));
+    httpMock.expectOne(CURATOR_API.libraryGenres).flush({ genres: [] });
   });
 
   it('gives up and shows "Lost track" only after exhausting the retry budget', async () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID)).flush(null, statusOf(HttpStatusCode.BadGateway));
     fixture.detectChanges();
 
-    await failEveryRetry(fixture, httpMock, environment.libraryPollErrorRetryCount);
+    await failEveryRetry(fixture, httpMock, ENVIRONMENT.libraryPollErrorRetryCount);
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(REFRESH_JOB_LOST_ERROR);
   });
@@ -887,7 +905,7 @@ describe('LibraryComponent', () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush(null, statusOf(HttpStatusCode.InternalServerError));
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(REFRESH_START_ERROR);
@@ -909,14 +927,14 @@ describe('LibraryComponent', () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
     const titlesPastTheCap = newCountCeiling();
     const manyTitles = Array.from({ length: SUMMARY_TITLE_DISPLAY_CAP + titlesPastTheCap }, () => newText());
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID)).flush({
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID)).flush({
       run_id: RUN_ID,
-      status: JobStatuses.succeeded,
+      status: JOB_STATUSES.succeeded,
       error: null,
       result_summary: {
         rawg_enriched_titles: manyTitles,
@@ -926,8 +944,8 @@ describe('LibraryComponent', () => {
     });
     fixture.detectChanges();
     await fixture.whenStable();
-    httpMock.expectOne((req) => req.url === CuratorApi.library).flush(page([]));
-    httpMock.expectOne(CuratorApi.libraryGenres).flush({ genres: [] });
+    httpMock.expectOne((req) => req.url === CURATOR_API.library).flush(page([]));
+    httpMock.expectOne(CURATOR_API.libraryGenres).flush({ genres: [] });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;
@@ -946,19 +964,19 @@ describe('LibraryComponent', () => {
     const fixture = await createAndLoad();
 
     fixture.nativeElement.querySelector('button').click();
-    httpMock.expectOne(CuratorApi.libraryRefresh).flush({ run_id: RUN_ID });
+    httpMock.expectOne(CURATOR_API.libraryRefresh).flush({ run_id: RUN_ID });
 
-    await vi.advanceTimersByTimeAsync(environment.libraryPollIntervalMs);
-    httpMock.expectOne(CuratorApi.libraryRefreshByRunId(RUN_ID)).flush({
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.libraryPollIntervalMs);
+    httpMock.expectOne(CURATOR_API.libraryRefreshByRunId(RUN_ID)).flush({
       run_id: RUN_ID,
-      status: JobStatuses.succeeded,
+      status: JOB_STATUSES.succeeded,
       error: null,
       result_summary: { rawg_enriched_titles: [], opencritic_enriched_titles: [], opencritic_topup_incomplete: false },
     });
     fixture.detectChanges();
     await fixture.whenStable();
-    httpMock.expectOne((req) => req.url === CuratorApi.library).flush(page([]));
-    httpMock.expectOne(CuratorApi.libraryGenres).flush({ genres: [] });
+    httpMock.expectOne((req) => req.url === CURATOR_API.library).flush(page([]));
+    httpMock.expectOne(CURATOR_API.libraryGenres).flush({ genres: [] });
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#library-summary-opencritic-topup')).toBeNull();
@@ -985,8 +1003,8 @@ describe('LibraryComponent', () => {
         rawg_enriched: false,
         opencritic_enriched: false,
         percent_completed: null,
-        trophy_match: TrophyMatches.unmatched,
-        source: LibraryEntrySources.psn,
+        trophy_match: TROPHY_MATCHES.unmatched,
+        source: LIBRARY_ENTRY_SOURCES.psn,
         cover_image_url: null,
         platforms: [],
       },
@@ -1019,7 +1037,7 @@ describe('LibraryComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
 
     const cell = compiled.querySelector('tbody tr td[data-label="Platforms"]');
-    expect(cell?.querySelectorAll(`[id^="${LIBRARY_PLATFORM_ID_PREFIX}"]`).length).toBe(0);
+    expect(cell?.querySelectorAll(`[id^="${LIBRARY_PLATFORM_ID_PREFIX}"]`)).toHaveLength(0);
     expect(cell?.textContent?.trim()).toBe('—');
   });
 
@@ -1051,8 +1069,8 @@ describe('LibraryComponent', () => {
         rawg_enriched: false,
         opencritic_enriched: false,
         percent_completed: null,
-        trophy_match: TrophyMatches.notAttempted,
-        source: LibraryEntrySources.psn,
+        trophy_match: TROPHY_MATCHES.notAttempted,
+        source: LIBRARY_ENTRY_SOURCES.psn,
         cover_image_url: null,
         platforms: [],
       },
@@ -1072,11 +1090,11 @@ describe('LibraryComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    httpMock.expectNone((req) => req.url === CuratorApi.library && req.params.get(CuratorQueryParams.q) === LIBRARY_SEARCH_TERM);
+    httpMock.expectNone((req) => req.url === CURATOR_API.library && req.params.get(CURATOR_QUERY_PARAMS.q) === LIBRARY_SEARCH_TERM);
 
-    await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.q) === LIBRARY_SEARCH_TERM);
-    expect(req.request.params.get(CuratorQueryParams.offset)).toBe('0');
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.q) === LIBRARY_SEARCH_TERM);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
     req.flush(page([FULL_GAME]));
   });
 
@@ -1087,11 +1105,11 @@ describe('LibraryComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    void TestBed.inject(Router).navigateByUrl(AppUrls.catalog);
-    await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
+    void TestBed.inject(Router).navigateByUrl(APP_URLS.catalog);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
 
-    expect(queryParams$.value[CuratorQueryParams.q]).toBeUndefined();
-    httpMock.expectNone((req) => req.url === CuratorApi.library && req.params.get(CuratorQueryParams.q) === LIBRARY_SEARCH_TERM);
+    expect(queryParams$.value[CURATOR_QUERY_PARAMS.q]).toBeUndefined();
+    httpMock.expectNone((req) => req.url === CURATOR_API.library && req.params.get(CURATOR_QUERY_PARAMS.q) === LIBRARY_SEARCH_TERM);
   });
 
   it('keeps a search still waiting on its debounce when a navigation stays on this page', async () => {
@@ -1102,29 +1120,29 @@ describe('LibraryComponent', () => {
     fixture.detectChanges();
     const router = TestBed.inject(Router);
 
-    void router.navigateByUrl(router.createUrlTree([AppUrls.home], { queryParams: { [newText()]: newText() } }));
-    await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
+    void router.navigateByUrl(router.createUrlTree([APP_URLS.home], { queryParams: { [newText()]: newText() } }));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
 
-    expect(queryParams$.value[CuratorQueryParams.q]).toBe(LIBRARY_SEARCH_TERM);
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.q) === LIBRARY_SEARCH_TERM);
+    expect(queryParams$.value[CURATOR_QUERY_PARAMS.q]).toBe(LIBRARY_SEARCH_TERM);
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.q) === LIBRARY_SEARCH_TERM);
     req.flush(page([FULL_GAME]));
   });
 
   it('filters by genre, resetting to the first page', async () => {
-    const fixture = await createAndLoad([FULL_GAME], 1, [GENRE]);
+    const fixture = await createAndLoad([FULL_GAME], SINGLE_TITLE, [GENRE]);
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#library-genre-filter');
 
     select.value = GENRE;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.genre) === GENRE);
-    expect(req.request.params.get(CuratorQueryParams.offset)).toBe('0');
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.genre) === GENRE);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
     req.flush(page([FULL_GAME]));
   });
 
   it('shows All genres when no genre filter is in the URL', async () => {
-    const fixture = await createAndLoad([FULL_GAME], 1, [GENRE]);
+    const fixture = await createAndLoad([FULL_GAME], SINGLE_TITLE, [GENRE]);
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('#library-genre-filter');
 
     await fixture.whenStable();
@@ -1152,19 +1170,19 @@ describe('LibraryComponent', () => {
     const fixture = await createAndLoad([FULL_GAME]);
     const h = harness(fixture);
 
-    expect(h.headerSortParams(genreHeader(fixture))).toEqual({ sort: LibrarySortFields.genre, sortDir: null, page: null });
+    expect(h.headerSortParams(genreHeader(fixture))).toEqual({ sort: LIBRARY_SORT_FIELDS.genre, sortDir: null, page: null });
 
-    setQueryParams({ sort: LibrarySortFields.genre });
+    setQueryParams({ sort: LIBRARY_SORT_FIELDS.genre });
     fixture.detectChanges();
     httpMock
       .expectOne(
-        (r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.sort) === LibrarySortFields.genre && r.params.get(CuratorQueryParams.sortDir) === SortDirections.asc,
+        (r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.sort) === LIBRARY_SORT_FIELDS.genre && r.params.get(CURATOR_QUERY_PARAMS.sortDir) === SORT_DIRECTIONS.asc,
       )
       .flush(page([FULL_GAME]));
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(h.headerSortParams(genreHeader(fixture))).toEqual({ sort: LibrarySortFields.genre, sortDir: SortDirections.desc, page: null });
+    expect(h.headerSortParams(genreHeader(fixture))).toEqual({ sort: LIBRARY_SORT_FIELDS.genre, sortDir: SORT_DIRECTIONS.desc, page: null });
   });
 
   it('drops the sort parameters rather than writing the defaults, so the default view has one URL', async () => {
@@ -1173,11 +1191,11 @@ describe('LibraryComponent', () => {
     expect(
       harness(fixture).headerSortParams(titleHeader(fixture)),
       'title ascending is the default view, so its own link is the one that flips to descending',
-    ).toEqual({ sort: null, sortDir: SortDirections.desc, page: null });
+    ).toEqual({ sort: null, sortDir: SORT_DIRECTIONS.desc, page: null });
 
-    setQueryParams({ sort: LibrarySortFields.title, sortDir: SortDirections.desc });
+    setQueryParams({ sort: LIBRARY_SORT_FIELDS.title, sortDir: SORT_DIRECTIONS.desc });
     fixture.detectChanges();
-    httpMock.expectOne((r) => r.url === CuratorApi.library).flush(page([FULL_GAME]));
+    httpMock.expectOne((r) => r.url === CURATOR_API.library).flush(page([FULL_GAME]));
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -1193,13 +1211,13 @@ describe('LibraryComponent', () => {
     expect(
       harness(fixture).headerSortParams(genreHeader(fixture)),
       'The table infers a column\'s first sort direction by sampling the first ten rows and falls back to "desc" when it finds no non-nullish value, so a library with no genres would once have opened the Genre sort backwards. The direction is now computed from the URL rather than the data, so the rows cannot decide it.',
-    ).toEqual({ sort: LibrarySortFields.genre, sortDir: null, page: null });
+    ).toEqual({ sort: LIBRARY_SORT_FIELDS.genre, sortDir: null, page: null });
   });
 
   it('pages through results, offering Previous/Next as links only where there is a page to reach', async () => {
-    const lastPage = randomIntBetween(2, LIBRARY_PAGE_SIZE);
+    const lastPage = newSeveralPagesBelow(LIBRARY_PAGE_SIZE);
     const lastPageOffset = LIBRARY_PAGE_SIZE * (lastPage - 1);
-    const multiPageTotal = lastPageOffset + randomIntBetween(1, LIBRARY_PAGE_SIZE);
+    const multiPageTotal = lastPageOffset + newPositiveBelow(LIBRARY_PAGE_SIZE);
     const fixture = await createAndLoad([FULL_GAME], multiPageTotal);
     const compiled: HTMLElement = fixture.nativeElement;
 
@@ -1208,7 +1226,7 @@ describe('LibraryComponent', () => {
 
     setQueryParams({ page: String(lastPage) });
     fixture.detectChanges();
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.offset) === String(lastPageOffset));
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.offset) === String(lastPageOffset));
     req.flush(page([FULL_GAME], multiPageTotal));
     fixture.detectChanges();
 
@@ -1216,9 +1234,9 @@ describe('LibraryComponent', () => {
   });
 
   it('labels the pager as a range within the total, in the form the catalog and collections use', async () => {
-    const lastPage = randomIntBetween(2, LIBRARY_PAGE_SIZE);
+    const lastPage = newSeveralPagesBelow(LIBRARY_PAGE_SIZE);
     const lastPageOffset = LIBRARY_PAGE_SIZE * (lastPage - 1);
-    const seededTotal = lastPageOffset + randomIntBetween(1, LIBRARY_PAGE_SIZE);
+    const seededTotal = lastPageOffset + newPositiveBelow(LIBRARY_PAGE_SIZE);
     const fixture = await createAndLoad([FULL_GAME], seededTotal);
     const compiled: HTMLElement = fixture.nativeElement;
     const range = (): string | undefined => compiled.querySelector('#library-page-range')?.textContent?.trim();
@@ -1228,7 +1246,7 @@ describe('LibraryComponent', () => {
     setQueryParams({ page: String(lastPage) });
     fixture.detectChanges();
     httpMock
-      .expectOne((r) => r.url === CuratorApi.library && r.params.get(CuratorQueryParams.offset) === String(lastPageOffset))
+      .expectOne((r) => r.url === CURATOR_API.library && r.params.get(CURATOR_QUERY_PARAMS.offset) === String(lastPageOffset))
       .flush(page([FULL_GAME], seededTotal));
     fixture.detectChanges();
 
@@ -1236,7 +1254,7 @@ describe('LibraryComponent', () => {
   });
 
   it('opens a deep link straight at the library page the URL names', async () => {
-    const deepPage = randomIntBetween(2, LIBRARY_PAGE_SIZE);
+    const deepPage = newSeveralPagesBelow(LIBRARY_PAGE_SIZE);
     const deepTotal = LIBRARY_PAGE_SIZE * deepPage;
     configureOwner(okLibrary([FULL_GAME], deepTotal));
     queryParams$.next({ page: String(deepPage) });
@@ -1244,13 +1262,13 @@ describe('LibraryComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const req = httpMock.expectOne((r) => r.url === CuratorApi.library);
-    expect(req.request.params.get(CuratorQueryParams.offset)).toBe(String(LIBRARY_PAGE_SIZE * (deepPage - 1)));
+    const req = httpMock.expectOne((r) => r.url === CURATOR_API.library);
+    expect(req.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(LIBRARY_PAGE_SIZE * (deepPage - 1)));
     req.flush(page([FULL_GAME], deepTotal));
   });
 
   it('shows an error when the resolver could not load the library', async () => {
-    configureOwner({ status: ResolvedStatuses.error });
+    configureOwner({ status: RESOLVED_STATUSES.error });
     const fixture = TestBed.createComponent(LibraryComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1261,18 +1279,18 @@ describe('LibraryComponent', () => {
 
   describe('the PlayStation Plus rotation summary', () => {
     const WATCHING_SCHEDULE: RefreshScheduleResponse = {
-      cadence: RefreshCadences.weekly,
+      cadence: REFRESH_CADENCES.weekly,
       ps_plus_watch: true,
       next_run_at: NEXT_RUN_AT,
       last_run_at: null,
-      consecutive_failures: 0,
+      consecutive_failures: NO_FAILURES,
       paused_reason: null,
     };
 
     async function createWithPsPlus(
       psPlus: PsPlusRotationSummaryResponse | null,
     ): Promise<ComponentFixture<LibraryComponent>> {
-      configureOwner(okLibrary([FULL_GAME], 1, [], WATCHING_SCHEDULE, { psPlus }));
+      configureOwner(okLibrary([FULL_GAME], SINGLE_TITLE, [], WATCHING_SCHEDULE, { psPlus }));
       const fixture = TestBed.createComponent(LibraryComponent);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -1293,11 +1311,11 @@ describe('LibraryComponent', () => {
       const summary = compiled.querySelector('#library-ps-plus-summary');
       expect(summary?.textContent).toContain(String(UNCLAIMED_COUNT));
       expect(summary?.textContent).toContain(String(LEAVING_COUNT));
-      expect(compiled.querySelector('#library-ps-plus-link')?.getAttribute('href')).toBe(AppUrls.psPlus);
+      expect(compiled.querySelector('#library-ps-plus-link')?.getAttribute('href')).toBe(APP_URLS.psPlus);
     });
 
     it('says the catalog has not been walked rather than reporting zero of everything', async () => {
-      const fixture = await createWithPsPlus({ catalog_walked_at: null, unclaimed: 0, leaving: 0 });
+      const fixture = await createWithPsPlus({ catalog_walked_at: null, unclaimed: NO_TITLES, leaving: NO_TITLES });
 
       expect((fixture.nativeElement as HTMLElement).querySelector('#library-ps-plus-summary')?.textContent).toContain(PS_PLUS_NOT_WALKED_MESSAGE);
     });
@@ -1320,38 +1338,38 @@ describe('LibraryComponent', () => {
     }
 
     it('offers no hidden view until something is hidden', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE));
 
       expect((fixture.nativeElement as HTMLElement).querySelector('#library-show-hidden')).toBeNull();
     });
 
     it('counts the hidden games on the control that reveals them', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1, [], null, { hiddenCount: HIDDEN_COUNT }));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE, [], null, { hiddenCount: HIDDEN_COUNT }));
 
       expect((fixture.nativeElement as HTMLElement).querySelector('#library-show-hidden')?.textContent).toContain(String(HIDDEN_COUNT));
     });
 
     it('hides a row through the hidden route and reloads the list without it', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE));
 
       clickById(fixture.nativeElement, `library-hide-${FULL_GAME.game_id}`);
       fixture.detectChanges();
 
-      const hide = httpMock.expectOne(CuratorApi.libraryByGameIdHidden(FULL_GAME.game_id));
-      expect(hide.request.method).toBe(HttpMethods.put);
+      const hide = httpMock.expectOne(CURATOR_API.libraryByGameIdHidden(FULL_GAME.game_id));
+      expect(hide.request.method).toBe(HTTP_METHODS.put);
       hide.flush(null, statusOf(HttpStatusCode.NoContent));
       fixture.detectChanges();
 
-      const reload = httpMock.expectOne((r) => r.url === CuratorApi.library);
-      expect(reload.request.params.get(CuratorQueryParams.hidden)).toBeNull();
-      reload.flush({ games: [], total: 0, hidden_count: HIDDEN_COUNT });
+      const reload = httpMock.expectOne((r) => r.url === CURATOR_API.library);
+      expect(reload.request.params.get(CURATOR_QUERY_PARAMS.hidden)).toBeNull();
+      reload.flush({ games: [], total: NO_TITLES, hidden_count: HIDDEN_COUNT });
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('#library-show-hidden')?.textContent).toContain(String(HIDDEN_COUNT));
     });
 
     it('disables the manual-add controls while a hide is in flight, and releases them when it lands', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE));
       const compiled: HTMLElement = fixture.nativeElement;
       clickById(compiled, 'library-add-manual-toggle');
       fixture.detectChanges();
@@ -1364,7 +1382,7 @@ describe('LibraryComponent', () => {
       expect(buttonById(compiled, 'library-manual-search-submit').disabled).toBe(true);
 
       httpMock
-        .expectOne(CuratorApi.libraryByGameIdHidden(FULL_GAME.game_id))
+        .expectOne(CURATOR_API.libraryByGameIdHidden(FULL_GAME.game_id))
         .flush(null, statusOf(HttpStatusCode.InternalServerError));
       fixture.detectChanges();
 
@@ -1372,12 +1390,12 @@ describe('LibraryComponent', () => {
     });
 
     it('reports a failed hide against the title it could not hide', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE));
 
       clickById(fixture.nativeElement, `library-hide-${FULL_GAME.game_id}`);
       fixture.detectChanges();
       httpMock
-        .expectOne(CuratorApi.libraryByGameIdHidden(FULL_GAME.game_id))
+        .expectOne(CURATOR_API.libraryByGameIdHidden(FULL_GAME.game_id))
         .flush(null, statusOf(HttpStatusCode.InternalServerError));
       fixture.detectChanges();
 
@@ -1385,23 +1403,23 @@ describe('LibraryComponent', () => {
     });
 
     it('offers the hidden view as a link carrying hidden=only', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1, [], null, { hiddenCount: 1 }));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE, [], null, { hiddenCount: SINGLE_TITLE }));
 
       const toggle = (fixture.nativeElement as HTMLElement).querySelector('#library-show-hidden');
       expect(toggle?.tagName, 'a control that changes the URL is a link, not a click handler').toBe('A');
-      expect(harness(fixture).hiddenViewParams()).toEqual({ hidden: LibraryHiddenFilters.only, page: null });
+      expect(harness(fixture).hiddenViewParams()).toEqual({ hidden: LIBRARY_HIDDEN_FILTERS.only, page: null });
     });
 
     it('the hidden view asks Curator for the hidden rows only, and offers to show one again', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1, [], null, { hiddenCount: 1 }));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE, [], null, { hiddenCount: SINGLE_TITLE }));
 
-      setQueryParams({ hidden: LibraryHiddenFilters.only });
+      setQueryParams({ hidden: LIBRARY_HIDDEN_FILTERS.only });
       fixture.detectChanges();
 
-      const hiddenOnly = httpMock.expectOne((r) => r.url === CuratorApi.library);
-      expect(hiddenOnly.request.params.get(CuratorQueryParams.hidden)).toBe(LibraryHiddenFilters.only);
-      expect(hiddenOnly.request.params.get(CuratorQueryParams.offset)).toBe('0');
-      hiddenOnly.flush(page([FULL_GAME], 1));
+      const hiddenOnly = httpMock.expectOne((r) => r.url === CURATOR_API.library);
+      expect(hiddenOnly.request.params.get(CURATOR_QUERY_PARAMS.hidden)).toBe(LIBRARY_HIDDEN_FILTERS.only);
+      expect(hiddenOnly.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
+      hiddenOnly.flush(page([FULL_GAME], SINGLE_TITLE));
       fixture.detectChanges();
 
       const compiled: HTMLElement = fixture.nativeElement;
@@ -1411,22 +1429,22 @@ describe('LibraryComponent', () => {
       clickById(compiled, `library-unhide-${FULL_GAME.game_id}`);
       fixture.detectChanges();
 
-      const unhide = httpMock.expectOne(CuratorApi.libraryByGameIdHidden(FULL_GAME.game_id));
-      expect(unhide.request.method).toBe(HttpMethods.delete);
+      const unhide = httpMock.expectOne(CURATOR_API.libraryByGameIdHidden(FULL_GAME.game_id));
+      expect(unhide.request.method).toBe(HTTP_METHODS.delete);
       unhide.flush(null, statusOf(HttpStatusCode.NoContent));
       fixture.detectChanges();
-      httpMock.expectOne((r) => r.url === CuratorApi.library).flush({ games: [], total: 0, hidden_count: 0 });
+      httpMock.expectOne((r) => r.url === CURATOR_API.library).flush({ games: [], total: NO_TITLES, hidden_count: NO_TITLES });
       fixture.detectChanges();
     });
 
     it('says nothing is hidden, rather than inviting a refresh the way an empty library does', async () => {
-      const fixture = await createOwner(okLibrary([FULL_GAME], 1, [], null, { hiddenCount: 1 }));
+      const fixture = await createOwner(okLibrary([FULL_GAME], SINGLE_TITLE, [], null, { hiddenCount: SINGLE_TITLE }));
 
-      setQueryParams({ hidden: LibraryHiddenFilters.only });
+      setQueryParams({ hidden: LIBRARY_HIDDEN_FILTERS.only });
       fixture.detectChanges();
       httpMock
-        .expectOne((r) => r.url === CuratorApi.library)
-        .flush({ games: [], total: 0, hidden_count: 0 });
+        .expectOne((r) => r.url === CURATOR_API.library)
+        .flush({ games: [], total: NO_TITLES, hidden_count: NO_TITLES });
       fixture.detectChanges();
 
       const compiled: HTMLElement = fixture.nativeElement;
@@ -1450,14 +1468,14 @@ describe('LibraryComponent', () => {
     }
 
     it('offers the trophy setting from the column header when harvesting is off', async () => {
-      const fixture = await createOwner({ state: TrophyProgressStates.off, reason: TrophyProgressReasons.harvestOff });
+      const fixture = await createOwner({ state: TROPHY_PROGRESS_STATES.off, reason: TROPHY_PROGRESS_REASONS.harvestOff });
 
       const link = (fixture.nativeElement as HTMLElement).querySelector('#library-header-percent_completed-link');
-      expect(link?.getAttribute('href')).toBe(`${AppUrls.account}#${AccountAnchors.trophies}`);
+      expect(link?.getAttribute('href')).toBe(`${APP_URLS.account}#${ACCOUNT_ANCHORS.trophies}`);
     });
 
     it('offers no such link once trophies are being harvested', async () => {
-      const fixture = await createOwner({ state: TrophyProgressStates.on, reason: null });
+      const fixture = await createOwner({ state: TROPHY_PROGRESS_STATES.on, reason: null });
 
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('#library-header-percent_completed-link'),
@@ -1465,18 +1483,18 @@ describe('LibraryComponent', () => {
     });
 
     it('explains an empty column by the reason Curator gave, not by a generic dash', async () => {
-      const fixture = await createOwner({ state: TrophyProgressStates.off, reason: TrophyProgressReasons.noLink }, [
+      const fixture = await createOwner({ state: TROPHY_PROGRESS_STATES.off, reason: TROPHY_PROGRESS_REASONS.noLink }, [
         { ...FULL_GAME, percent_completed: null },
       ]);
 
       const cell = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="% Completed"]');
       expect(cell?.textContent?.trim()).toBe('—');
-      expect(cell?.getAttribute('title')).toBe(TROPHY_PROGRESS_TITLES[TrophyProgressReasons.noLink]);
+      expect(cell?.getAttribute('title')).toBe(TROPHY_PROGRESS_TITLES[TROPHY_PROGRESS_REASONS.noLink]);
     });
 
     it('says a refresh has not matched this title yet when only that row is unmatched', async () => {
-      const fixture = await createOwner({ state: TrophyProgressStates.on, reason: null }, [
-        { ...FULL_GAME, percent_completed: null, trophy_match: TrophyMatches.unmatched },
+      const fixture = await createOwner({ state: TROPHY_PROGRESS_STATES.on, reason: null }, [
+        { ...FULL_GAME, percent_completed: null, trophy_match: TROPHY_MATCHES.unmatched },
       ]);
 
       const cell = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="% Completed"]');
@@ -1527,7 +1545,7 @@ describe('LibraryComponent', () => {
       const compiled: HTMLElement = fixture.nativeElement;
       expect(compiled.textContent).toContain(GAME_TITLE);
       expect(compiled.querySelector('#library-refresh')).toBeNull();
-      httpMock.expectNone(CuratorApi.library);
+      httpMock.expectNone(CURATOR_API.library);
     });
 
     it("shows a dash with an explanatory title for % Completed on another user's library", async () => {
@@ -1557,7 +1575,7 @@ describe('LibraryComponent', () => {
     });
 
     it('shows an inline message when the resolver reports the section is not public', async () => {
-      configureForViewer(OTHER_SUB, null, { status: ResolvedStatuses.forbidden });
+      configureForViewer(OTHER_SUB, null, { status: RESOLVED_STATUSES.forbidden });
 
       const fixture = TestBed.createComponent(LibraryComponent);
       fixture.detectChanges();
@@ -1587,10 +1605,10 @@ describe('LibraryComponent', () => {
       const searchBox = inputById(compiled, 'library-search');
       searchBox.value = generatedToken();
       searchBox.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(environment.librarySearchDebounceMs);
+      await vi.advanceTimersByTimeAsync(ENVIRONMENT.librarySearchDebounceMs);
 
       httpMock
-        .expectOne((r) => r.url === CuratorApi.usersBySubLibrary(OTHER_SUB))
+        .expectOne((r) => r.url === CURATOR_API.usersBySubLibrary(OTHER_SUB))
         .flush({ detail: newText() },statusOf(HttpStatusCode.Forbidden));
       fixture.detectChanges();
 
@@ -1598,7 +1616,7 @@ describe('LibraryComponent', () => {
     });
 
     it('offers no hide control and no hidden view on another user\'s library, even from a hidden=only URL', async () => {
-      configureForViewer(OTHER_SUB, null, okLibrary([FULL_GAME], 1, [], null, { hiddenCount: newCount() }));
+      configureForViewer(OTHER_SUB, null, okLibrary([FULL_GAME], SINGLE_TITLE, [], null, { hiddenCount: newCount() }));
 
       const fixture = TestBed.createComponent(LibraryComponent);
       fixture.detectChanges();
@@ -1613,19 +1631,19 @@ describe('LibraryComponent', () => {
           + 'rows it will refuse and tell the viewer how many titles the owner has hidden',
       ).toBeNull();
 
-      setQueryParams({ hidden: LibraryHiddenFilters.only });
+      setQueryParams({ hidden: LIBRARY_HIDDEN_FILTERS.only });
       fixture.detectChanges();
 
-      const viewerLoad = httpMock.expectOne((r) => r.url === CuratorApi.usersBySubLibrary(OTHER_SUB));
+      const viewerLoad = httpMock.expectOne((r) => r.url === CURATOR_API.usersBySubLibrary(OTHER_SUB));
       expect(
-        viewerLoad.request.params.get(CuratorQueryParams.hidden),
+        viewerLoad.request.params.get(CURATOR_QUERY_PARAMS.hidden),
         'the hidden filter is an owner-only query; a typed URL must not carry it onto another user\'s library',
       ).toBeNull();
-      viewerLoad.flush({ games: [FULL_GAME], total: 1 });
+      viewerLoad.flush({ games: [FULL_GAME], total: SINGLE_TITLE });
     });
 
     it('shows a generic error message when the resolver reports a non-403 failure', async () => {
-      configureForViewer(OTHER_SUB, null, { status: ResolvedStatuses.error });
+      configureForViewer(OTHER_SUB, null, { status: RESOLVED_STATUSES.error });
 
       const fixture = TestBed.createComponent(LibraryComponent);
       fixture.detectChanges();
@@ -1642,27 +1660,27 @@ describe('LibraryComponent', () => {
     const offered = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#library-page-size option'),
     ).map((option) => Number(option.value));
-    const aboveTheCeiling = pageSizeChoicesUpTo(Math.max(...environment.pageSizeChoices), LIBRARY_PAGE_SIZE).filter(
+    const aboveTheCeiling = pageSizeChoicesUpTo(Math.max(...ENVIRONMENT.pageSizeChoices), LIBRARY_PAGE_SIZE).filter(
       (choice) => choice > LIBRARY_PAGE_SIZE_CEILING,
     );
 
-    expect(offered.length).toBeGreaterThan(0);
-    expect(aboveTheCeiling.length).toBeGreaterThan(0);
+    expect(offered).not.toHaveLength(0);
+    expect(aboveTheCeiling).not.toHaveLength(0);
     expect(offered).not.toContain(aboveTheCeiling[0]);
   });
 
   it('loads at the remembered size rather than the size the resolver used', async () => {
     writePageSize(LIBRARY_PAGE_SIZE_KEY, LIBRARY_PAGE_SIZE_CEILING);
-    configureOwner(okLibrary([FULL_GAME], 1));
+    configureOwner(okLibrary([FULL_GAME], SINGLE_TITLE));
 
     const fixture = TestBed.createComponent(LibraryComponent);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const reload = httpMock.expectOne((r) => r.url === CuratorApi.library);
-    expect(reload.request.params.get(CuratorQueryParams.limit)).toBe(String(LIBRARY_PAGE_SIZE_CEILING));
-    expect(reload.request.params.get(CuratorQueryParams.offset)).toBe('0');
-    reload.flush(page([FULL_GAME], 1));
+    const reload = httpMock.expectOne((r) => r.url === CURATOR_API.library);
+    expect(reload.request.params.get(CURATOR_QUERY_PARAMS.limit)).toBe(String(LIBRARY_PAGE_SIZE_CEILING));
+    expect(reload.request.params.get(CURATOR_QUERY_PARAMS.offset)).toBe(String(FIRST_OFFSET));
+    reload.flush(page([FULL_GAME], SINGLE_TITLE));
     fixture.detectChanges();
   });
 });

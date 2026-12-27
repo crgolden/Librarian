@@ -5,15 +5,15 @@ import { ActivatedRoute } from '@angular/router';
 import { PsnSettingsComponent } from './psn-settings.component';
 import { PsnStatus, ResolvedPsnStatus } from './psn-status.resolver';
 import {
-  AccountActionOutcomes,
-  ConsolePlatforms,
-  PsnPreferenceKeys,
+  ACCOUNT_ACTION_OUTCOMES,
+  CONSOLE_PLATFORMS,
+  PSN_PREFERENCE_KEYS,
   PsnPreferencesResponse,
-  RefreshCadences,
-  SchedulePausedReasons,
+  REFRESH_CADENCES,
+  SCHEDULE_PAUSED_REASONS,
 } from '../curator/curator.models';
 import { MeService } from '../curator/me.service';
-import { CuratorApi } from '../curator/curator-api';
+import { CURATOR_API } from '../curator/curator-api';
 import {
   ACCOUNT_DELETE_ERROR,
   CHAT_WRITES_DISCLOSURE,
@@ -31,7 +31,7 @@ import {
   LINK_STATUS_LOAD_ERROR,
   NPSSO_LENGTH,
   NPSSO_REQUIRED_ERROR,
-  PsnLinkErrorCodes,
+  PSN_LINK_ERROR_CODES,
   RAWG_KEY_REQUIRED_ERROR,
   npssoLengthError,
   PREFERENCE_UPDATE_ERROR,
@@ -39,16 +39,22 @@ import {
   PSN_UNLINKED_MESSAGE,
   PSN_UNLINK_ERROR,
 } from './psn-settings.messages';
-import { PageTitles } from '../shared/page-title';
-import { HttpMethods } from '../bff/http-headers';
-import { ProviderNames } from '../shared/provider-names';
+import { PAGE_TITLES } from '../shared/page-title';
+import { HTTP_METHODS } from '../bff/http-headers';
+import { PROVIDER_NAMES } from '../shared/provider-names';
 import { lowercaseToken, newCount, newEmailAddress, newId, newPercent, newText, newUtcInstant } from '@crgolden/modules/testing';
+
+const NO_FAILURES = 0;
+
+const NO_BUFFER_GB = 0;
+
+const FILLED_NEXT = 1;
 
 const SUB = newId();
 const EMAIL = newEmailAddress();
 const ACCOUNT_ID = newId();
 const ONLINE_ID = newText();
-const REGION = lowercaseToken(8);
+const REGION = newText();
 const PRESENCE_STATUS = newText();
 const DEVICE_ID = newId();
 const CONSOLE_ID = newId();
@@ -62,10 +68,10 @@ const ACTION_NAME = newText();
 type MeResponse = PsnStatus;
 
 const HARVEST_CATEGORY_KEYS = [
-  PsnPreferenceKeys.harvestTrophies,
-  PsnPreferenceKeys.harvestIdentity,
-  PsnPreferenceKeys.harvestPresence,
-  PsnPreferenceKeys.harvestDevices,
+  PSN_PREFERENCE_KEYS.harvestTrophies,
+  PSN_PREFERENCE_KEYS.harvestIdentity,
+  PSN_PREFERENCE_KEYS.harvestPresence,
+  PSN_PREFERENCE_KEYS.harvestDevices,
 ] as const;
 
 function enabledHarvestCategoryCount(preferences: PsnPreferencesResponse): number {
@@ -154,7 +160,7 @@ describe('PsnSettingsComponent', () => {
   };
 
   const PSN_IDENTITY = { account_id: ACCOUNT_ID, online_id: ONLINE_ID, region: REGION };
-  const PSN_PRESENCE = { online_status: PRESENCE_STATUS, platform: ConsolePlatforms.ps5, last_online_date: null, game_title: null };
+  const PSN_PRESENCE = { online_status: PRESENCE_STATUS, platform: CONSOLE_PLATFORMS.ps5, last_online_date: null, game_title: null };
   const NO_DEVICES = { devices: [] };
 
   function resolved(overrides: Partial<ResolvedPsnStatus> = {}): ResolvedPsnStatus {
@@ -208,8 +214,8 @@ describe('PsnSettingsComponent', () => {
 
     const options = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('#schedule-cadence option'));
 
-    expect(options.map((option) => option.getAttribute('value'))).toEqual([RefreshCadences.daily, RefreshCadences.weekly, RefreshCadences.monthly]);
-    expect(options.map((option) => option.textContent?.trim())).toEqual(Object.values(RefreshCadences).map((cadence) => REFRESH_CADENCE_LABELS[cadence]));
+    expect(options.map((option) => option.getAttribute('value'))).toEqual([REFRESH_CADENCES.daily, REFRESH_CADENCES.weekly, REFRESH_CADENCES.monthly]);
+    expect(options.map((option) => option.textContent?.trim())).toEqual(Object.values(REFRESH_CADENCES).map((cadence) => REFRESH_CADENCE_LABELS[cadence]));
   });
 
   it('states what a scheduled run spends, at the point of scheduling', () => {
@@ -218,8 +224,8 @@ describe('PsnSettingsComponent', () => {
     const cost = (fixture.nativeElement as HTMLElement).querySelector('#schedule-cost')?.textContent;
 
     expect(cost).toBe(SCHEDULE_COST_MESSAGE);
-    expect(cost).toContain(ProviderNames.openCritic);
-    expect(cost).toContain(ProviderNames.rawg);
+    expect(cost).toContain(PROVIDER_NAMES.openCritic);
+    expect(cost).toContain(PROVIDER_NAMES.rawg);
   });
 
   it('still gates the harvest preferences behind a PSN link', () => {
@@ -233,11 +239,11 @@ describe('PsnSettingsComponent', () => {
       status: { sub: SUB, email: null, linked: true, psn: null },
       preferences: ALL_PREFS_OFF,
       schedule: {
-        cadence: RefreshCadences.monthly,
+        cadence: REFRESH_CADENCES.monthly,
         ps_plus_watch: true,
         next_run_at: newUtcInstant(),
         last_run_at: newUtcInstant(),
-        consecutive_failures: 0,
+        consecutive_failures: NO_FAILURES,
         paused_reason: null,
       },
     });
@@ -254,18 +260,18 @@ describe('PsnSettingsComponent', () => {
       status: { sub: SUB, email: null, linked: true, psn: null },
       preferences: ALL_PREFS_OFF,
       schedule: {
-        cadence: RefreshCadences.weekly,
+        cadence: REFRESH_CADENCES.weekly,
         ps_plus_watch: false,
         next_run_at: newUtcInstant(),
         last_run_at: null,
         consecutive_failures: newCount(),
-        paused_reason: SchedulePausedReasons.psnLinkExpired,
+        paused_reason: SCHEDULE_PAUSED_REASONS.psnLinkExpired,
       },
     });
 
     const paused = (fixture.nativeElement as HTMLElement).querySelector('#schedule-paused');
-    expect(paused?.textContent).toContain(SCHEDULE_PAUSED_LABELS[SchedulePausedReasons.psnLinkExpired]);
-    expect(paused?.textContent).not.toContain(SchedulePausedReasons.psnLinkExpired);
+    expect(paused?.textContent).toContain(SCHEDULE_PAUSED_LABELS[SCHEDULE_PAUSED_REASONS.psnLinkExpired]);
+    expect(paused?.textContent).not.toContain(SCHEDULE_PAUSED_REASONS.psnLinkExpired);
   });
 
   it('shows the link form once loaded when no PSN account is linked', () => {
@@ -332,7 +338,7 @@ describe('PsnSettingsComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(NPSSO_REQUIRED_ERROR);
-    httpMock.expectNone(CuratorApi.psnLink);
+    httpMock.expectNone(CURATOR_API.psnLink);
   });
 
   it('link() posts the trimmed NPSSO token, clears it, reloads status, and drops the shared /me cache on success', () => {
@@ -343,18 +349,18 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const linkReq = httpMock.expectOne(CuratorApi.psnLink);
-    expect(linkReq.request.method).toBe(HttpMethods.post);
+    const linkReq = httpMock.expectOne(CURATOR_API.psnLink);
+    expect(linkReq.request.method).toBe(HTTP_METHODS.post);
     expect(linkReq.request.body).toEqual({ npsso: VALID_NPSSO });
     linkReq.flush({});
 
-    const reloadReq = httpMock.expectOne(CuratorApi.me);
+    const reloadReq = httpMock.expectOne(CURATOR_API.me);
     reloadReq.flush({ sub: SUB, email: null, linked: true, psn: null });
     fixture.detectChanges();
 
-    httpMock.expectOne(CuratorApi.mePsnPreferences).flush(ALL_PREFS_OFF);
-    httpMock.expectNone(CuratorApi.meEnrichmentKeys);
-    httpMock.expectNone(CuratorApi.meRefreshSchedule);
+    httpMock.expectOne(CURATOR_API.mePsnPreferences).flush(ALL_PREFS_OFF);
+    httpMock.expectNone(CURATOR_API.meEnrichmentKeys);
+    httpMock.expectNone(CURATOR_API.meRefreshSchedule);
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
@@ -371,7 +377,7 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(null, statusOf(HttpStatusCode.Unauthorized));
     fixture.detectChanges();
 
@@ -391,7 +397,7 @@ describe('PsnSettingsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       npssoLengthError(NPSSO_LENGTH - 1),
     );
-    httpMock.expectNone(CuratorApi.psnLink);
+    httpMock.expectNone(CURATOR_API.psnLink);
   });
 
   it('link() sends a JSON-blob npsso through without applying the length check', () => {
@@ -403,7 +409,7 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     expect(req.request.body).toEqual({ npsso: blob });
   });
 
@@ -415,15 +421,15 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(
-      { detail: { error: PsnLinkErrorCodes.authFailed, message: newText() } },
+      { detail: { error: PSN_LINK_ERROR_CODES.authFailed, message: newText() } },
       statusOf(HttpStatusCode.Unauthorized),
     );
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      LINK_ERROR_MESSAGES[PsnLinkErrorCodes.authFailed],
+      LINK_ERROR_MESSAGES[PSN_LINK_ERROR_CODES.authFailed],
     );
   });
 
@@ -435,15 +441,15 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(
-      { detail: { error: PsnLinkErrorCodes.invalidNpsso, message: newText() } },
+      { detail: { error: PSN_LINK_ERROR_CODES.invalidNpsso, message: newText() } },
       statusOf(HttpStatusCode.BadRequest),
     );
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      LINK_ERROR_MESSAGES[PsnLinkErrorCodes.invalidNpsso],
+      LINK_ERROR_MESSAGES[PSN_LINK_ERROR_CODES.invalidNpsso],
     );
   });
 
@@ -455,14 +461,14 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(
-      { detail: { error: PsnLinkErrorCodes.mismatch, message: newText() } },
+      { detail: { error: PSN_LINK_ERROR_CODES.mismatch, message: newText() } },
       statusOf(HttpStatusCode.Conflict),
     );
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(LINK_ERROR_MESSAGES[PsnLinkErrorCodes.mismatch]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(LINK_ERROR_MESSAGES[PSN_LINK_ERROR_CODES.mismatch]);
   });
 
   it('link() surfaces an unverified-email message when the PSN account email is not verified', () => {
@@ -473,14 +479,14 @@ describe('PsnSettingsComponent', () => {
     h.link();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(
-      { detail: { error: PsnLinkErrorCodes.unverified, message: newText() } },
+      { detail: { error: PSN_LINK_ERROR_CODES.unverified, message: newText() } },
       statusOf(HttpStatusCode.Conflict),
     );
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(LINK_ERROR_MESSAGES[PsnLinkErrorCodes.unverified]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(LINK_ERROR_MESSAGES[PSN_LINK_ERROR_CODES.unverified]);
   });
 
   it('unlink() deletes the PSN link, reloads status, and drops the shared /me cache on success', () => {
@@ -494,11 +500,11 @@ describe('PsnSettingsComponent', () => {
     harness(fixture).unlink();
     fixture.detectChanges();
 
-    const unlinkReq = httpMock.expectOne(CuratorApi.psnLink);
-    expect(unlinkReq.request.method).toBe(HttpMethods.delete);
+    const unlinkReq = httpMock.expectOne(CURATOR_API.psnLink);
+    expect(unlinkReq.request.method).toBe(HTTP_METHODS.delete);
     unlinkReq.flush({});
 
-    const reloadReq = httpMock.expectOne(CuratorApi.me);
+    const reloadReq = httpMock.expectOne(CURATOR_API.me);
     reloadReq.flush({ sub: SUB, email: null, linked: false, psn: null });
     fixture.detectChanges();
 
@@ -519,7 +525,7 @@ describe('PsnSettingsComponent', () => {
     harness(fixture).unlink();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.psnLink);
+    const req = httpMock.expectOne(CURATOR_API.psnLink);
     req.flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
 
@@ -531,22 +537,22 @@ describe('PsnSettingsComponent', () => {
     const fixture = createAndLoad({ sub: SUB, email: null, linked: false, psn: null });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#psn-action-history-load')).not.toBeNull();
-    httpMock.expectNone(CuratorApi.meActions);
+    httpMock.expectNone(CURATOR_API.meActions);
   });
 
   it('loads and renders the action history on click', () => {
     const fixture = createAndLoad({ sub: SUB, email: null, linked: false, psn: null });
 
     harness(fixture).loadMyActions();
-    const req = httpMock.expectOne(CuratorApi.meActions);
+    const req = httpMock.expectOne(CURATOR_API.meActions);
     req.flush({
-      actions: [{ action: ACTION_NAME, detail: null, occurred_at: newUtcInstant(), outcome: AccountActionOutcomes.failed }],
+      actions: [{ action: ACTION_NAME, detail: null, occurred_at: newUtcInstant(), outcome: ACCOUNT_ACTION_OUTCOMES.failed }],
     });
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.textContent).toContain(ACTION_NAME);
-    expect(compiled.querySelector('#psn-action-history-outcome-0')?.textContent?.trim()).toBe(AccountActionOutcomes.failed);
+    expect(compiled.querySelector('#psn-action-history-outcome-0')?.textContent?.trim()).toBe(ACCOUNT_ACTION_OUTCOMES.failed);
     expect(compiled.querySelector('#psn-action-history-download')).not.toBeNull();
   });
 
@@ -554,7 +560,7 @@ describe('PsnSettingsComponent', () => {
     const fixture = createAndLoad({ sub: SUB, email: null, linked: false, psn: null });
 
     harness(fixture).loadMyActions();
-    const req = httpMock.expectOne(CuratorApi.meActions);
+    const req = httpMock.expectOne(CURATOR_API.meActions);
     req.flush({ actions: [] });
     fixture.detectChanges();
 
@@ -565,7 +571,7 @@ describe('PsnSettingsComponent', () => {
     const fixture = createAndLoad({ sub: SUB, email: null, linked: false, psn: null });
 
     harness(fixture).loadMyActions();
-    const req = httpMock.expectOne(CuratorApi.meActions);
+    const req = httpMock.expectOne(CURATOR_API.meActions);
     req.flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
 
@@ -573,18 +579,18 @@ describe('PsnSettingsComponent', () => {
       .toContain(ACTION_HISTORY_LOAD_ERROR);
   });
 
-  it(`shows a "Delete my data" button that requires confirmation before calling DELETE ${CuratorApi.me}`, () => {
+  it(`shows a "Delete my data" button that requires confirmation before calling DELETE ${CURATOR_API.me}`, () => {
     const fixture = createAndLoad({ sub: SUB, email: null, linked: false, psn: null });
     const compiled: HTMLElement = fixture.nativeElement;
 
     expect(compiled.querySelector('#psn-delete-request')).not.toBeNull();
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
 
     harness(fixture).requestDeleteMyData();
     fixture.detectChanges();
 
     expect(compiled.querySelector('#psn-delete-confirm-prompt')).not.toBeNull();
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
   });
 
   it('cancelDeleteMyData() backs out of the confirmation without deleting anything', () => {
@@ -597,7 +603,7 @@ describe('PsnSettingsComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#psn-delete-confirm-prompt')).toBeNull();
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
   });
 
   it('confirmDeleteMyData() deletes the account, shows a confirmation message, and drops the shared /me cache', () => {
@@ -608,8 +614,8 @@ describe('PsnSettingsComponent', () => {
     h.confirmDeleteMyData();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.me);
-    expect(req.request.method).toBe(HttpMethods.delete);
+    const req = httpMock.expectOne(CURATOR_API.me);
+    expect(req.request.method).toBe(HTTP_METHODS.delete);
     req.flush(null, statusOf(HttpStatusCode.NoContent));
     fixture.detectChanges();
 
@@ -626,7 +632,7 @@ describe('PsnSettingsComponent', () => {
     h.confirmDeleteMyData();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.me);
+    const req = httpMock.expectOne(CURATOR_API.me);
     req.flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
 
@@ -679,7 +685,7 @@ describe('PsnSettingsComponent', () => {
     expect(compiled.querySelector('#psn-public-profile-note')).not.toBeNull();
     const link = compiled.querySelector('#psn-profile-settings-link');
     expect(link).not.toBeNull();
-    expect(link?.textContent).toContain(PageTitles.profileSettings);
+    expect(link?.textContent).toContain(PAGE_TITLES.profileSettings);
   });
 
   it('never renders a region field anywhere on the page, including the PSN Identity card', () => {
@@ -724,10 +730,10 @@ describe('PsnSettingsComponent', () => {
       allow_chat_writes: false,
     });
 
-    harness(fixture).onToggle(PsnPreferenceKeys.harvestTrophies, true);
+    harness(fixture).onToggle(PSN_PREFERENCE_KEYS.harvestTrophies, true);
 
-    const req = httpMock.expectOne(CuratorApi.mePsnPreferences);
-    expect(req.request.method).toBe(HttpMethods.put);
+    const req = httpMock.expectOne(CURATOR_API.mePsnPreferences);
+    expect(req.request.method).toBe(HTTP_METHODS.put);
     expect(req.request.body).toEqual({
       harvest_trophies: true,
       harvest_identity: true,
@@ -737,7 +743,7 @@ describe('PsnSettingsComponent', () => {
       allow_chat_writes: false,
     });
     req.flush(null, statusOf(HttpStatusCode.NoContent));
-    httpMock.expectOne(CuratorApi.trophiesSummary).flush(TROPHY_SUMMARY);
+    httpMock.expectOne(CURATOR_API.trophiesSummary).flush(TROPHY_SUMMARY);
   });
 
   it('renders the friend-writes and chat-writes toggles unchecked by default, with disclosure copy', () => {
@@ -761,10 +767,10 @@ describe('PsnSettingsComponent', () => {
       allow_chat_writes: false,
     });
 
-    harness(fixture).onToggle(PsnPreferenceKeys.allowFriendWrites, true);
+    harness(fixture).onToggle(PSN_PREFERENCE_KEYS.allowFriendWrites, true);
 
-    const req = httpMock.expectOne(CuratorApi.mePsnPreferences);
-    expect(req.request.method).toBe(HttpMethods.put);
+    const req = httpMock.expectOne(CURATOR_API.mePsnPreferences);
+    expect(req.request.method).toBe(HTTP_METHODS.put);
     expect(req.request.body).toEqual({
       harvest_trophies: false,
       harvest_identity: false,
@@ -774,16 +780,16 @@ describe('PsnSettingsComponent', () => {
       allow_chat_writes: false,
     });
     req.flush(null, statusOf(HttpStatusCode.NoContent));
-    httpMock.expectNone(CuratorApi.trophiesSummary);
-    httpMock.expectNone(CuratorApi.identity);
-    httpMock.expectNone(CuratorApi.presence);
-    httpMock.expectNone(CuratorApi.devices);
+    httpMock.expectNone(CURATOR_API.trophiesSummary);
+    httpMock.expectNone(CURATOR_API.identity);
+    httpMock.expectNone(CURATOR_API.presence);
+    httpMock.expectNone(CURATOR_API.devices);
   });
 
   describe('the device-link select, the one control on the page with no ngModel', () => {
     const UNLINKED_DEVICE = {
       device_id: DEVICE_ID,
-      device_type: ConsolePlatforms.ps5,
+      device_type: CONSOLE_PLATFORMS.ps5,
       device_name: newText(),
       activation_type: newText(),
       activation_date: null,
@@ -793,13 +799,13 @@ describe('PsnSettingsComponent', () => {
     const CONSOLE = {
       console_id: CONSOLE_ID,
       name: newText(),
-      platform: ConsolePlatforms.ps5,
+      platform: CONSOLE_PLATFORMS.ps5,
       raw_capacity_gb: newCount(),
       model: null,
-      update_buffer_gb: 0,
+      update_buffer_gb: NO_BUFFER_GB,
       effective_capacity_gb: newCount(),
       routing_genres: [],
-      fill_order: 1,
+      fill_order: FILLED_NEXT,
       capacity_is_default: false,
       device_link: null,
     };
@@ -850,7 +856,7 @@ describe('PsnSettingsComponent', () => {
 
       const select: HTMLSelectElement = fixture.nativeElement.querySelector('#device-link-select-0');
 
-      expect(select.options[0].value, 'CODE-STYLE rule 1: absence is null, and [ngValue] is what carries it').not.toBe('');
+      expect(select.options[0].value, 'CODE-STYLE rule 1: absence is null, and [ngValue] is what carries it').not.toBe(document.createElement('input').value);
       expect(select.options[0].textContent).toBe(DEVICE_LINK_PLACEHOLDER);
       expect(select.value).toBe(select.options[0].value);
     });
@@ -861,7 +867,7 @@ describe('PsnSettingsComponent', () => {
 
       press(fixture, '#device-link-confirm-0');
 
-      httpMock.expectNone(CuratorApi.consolesByConsoleIdDeviceLink(CONSOLE_ID));
+      httpMock.expectNone(CURATOR_API.consolesByConsoleIdDeviceLink(CONSOLE_ID));
       expect(fixture.nativeElement.textContent).toContain(DEVICE_LINK_CONSOLE_REQUIRED_ERROR);
     });
 
@@ -872,7 +878,7 @@ describe('PsnSettingsComponent', () => {
 
       press(fixture, '#device-link-cancel-0');
 
-      httpMock.expectNone(CuratorApi.consolesByConsoleIdDeviceLink(CONSOLE_ID));
+      httpMock.expectNone(CURATOR_API.consolesByConsoleIdDeviceLink(CONSOLE_ID));
       expect(fixture.nativeElement.querySelector('#device-link-select-0')).toBeNull();
     });
 
@@ -881,20 +887,20 @@ describe('PsnSettingsComponent', () => {
       press(fixture, '#device-link-start-0');
 
       choose(fixture, CONSOLE_ID);
-      httpMock.expectNone(CuratorApi.consolesByConsoleIdDeviceLink(CONSOLE_ID));
+      httpMock.expectNone(CURATOR_API.consolesByConsoleIdDeviceLink(CONSOLE_ID));
 
       press(fixture, '#device-link-confirm-0');
 
-      const request = httpMock.expectOne(CuratorApi.consolesByConsoleIdDeviceLink(CONSOLE_ID));
-      expect(request.request.method).toBe(HttpMethods.put);
+      const request = httpMock.expectOne(CURATOR_API.consolesByConsoleIdDeviceLink(CONSOLE_ID));
+      expect(request.request.method).toBe(HTTP_METHODS.put);
       expect(request.request.body).toEqual({ device_id: DEVICE_ID });
       request.flush(null, statusOf(HttpStatusCode.NoContent));
       flushBothHalvesOfTheDeviceCardReload();
     });
 
     function flushBothHalvesOfTheDeviceCardReload(): void {
-      httpMock.expectOne(CuratorApi.devices).flush({ devices: [UNLINKED_DEVICE] });
-      httpMock.expectOne(CuratorApi.consoles).flush([CONSOLE]);
+      httpMock.expectOne(CURATOR_API.devices).flush({ devices: [UNLINKED_DEVICE] });
+      httpMock.expectOne(CURATOR_API.consoles).flush([CONSOLE]);
     }
   });
 
@@ -910,13 +916,13 @@ describe('PsnSettingsComponent', () => {
     const h = harness(fixture);
     const compiled: HTMLElement = fixture.nativeElement;
 
-    h.onToggle(PsnPreferenceKeys.allowChatWrites, true);
+    h.onToggle(PSN_PREFERENCE_KEYS.allowChatWrites, true);
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
     expect(compiled.querySelector<HTMLInputElement>('#pref-chat-writes')?.checked).toBe(true);
 
-    const putReq = httpMock.expectOne(CuratorApi.mePsnPreferences);
+    const putReq = httpMock.expectOne(CURATOR_API.mePsnPreferences);
     putReq.flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
     await Promise.resolve();
@@ -937,7 +943,7 @@ describe('PsnSettingsComponent', () => {
     });
     const h = harness(fixture);
 
-    h.onToggle(PsnPreferenceKeys.harvestTrophies, true);
+    h.onToggle(PSN_PREFERENCE_KEYS.harvestTrophies, true);
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
@@ -946,11 +952,11 @@ describe('PsnSettingsComponent', () => {
     expect(compiled.querySelector<HTMLInputElement>('#pref-trophies')?.checked).toBe(true);
     expect(compiled.querySelector<HTMLInputElement>('#pref-trophies')?.disabled).toBe(true);
 
-    const putReq = httpMock.expectOne(CuratorApi.mePsnPreferences);
+    const putReq = httpMock.expectOne(CURATOR_API.mePsnPreferences);
     putReq.flush(null, statusOf(HttpStatusCode.NoContent));
     fixture.detectChanges();
 
-    const getReq = httpMock.expectOne(CuratorApi.trophiesSummary);
+    const getReq = httpMock.expectOne(CURATOR_API.trophiesSummary);
     getReq.flush(TROPHY_SUMMARY);
     fixture.detectChanges();
     await Promise.resolve();
@@ -974,15 +980,15 @@ describe('PsnSettingsComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#psn-card-trophies')).not.toBeNull();
 
-    h.onToggle(PsnPreferenceKeys.harvestTrophies, false);
+    h.onToggle(PSN_PREFERENCE_KEYS.harvestTrophies, false);
     fixture.detectChanges();
 
-    const putReq = httpMock.expectOne(CuratorApi.mePsnPreferences);
+    const putReq = httpMock.expectOne(CURATOR_API.mePsnPreferences);
     putReq.flush(null, statusOf(HttpStatusCode.NoContent));
     fixture.detectChanges();
 
     expect(compiled.querySelector('[id^="psn-card-"], #friend-requests')).toBeNull();
-    httpMock.expectNone(CuratorApi.trophiesSummary);
+    httpMock.expectNone(CURATOR_API.trophiesSummary);
   });
 
   it('reverts the optimistic toggle and shows an error when the PUT fails', async () => {
@@ -997,13 +1003,13 @@ describe('PsnSettingsComponent', () => {
     const h = harness(fixture);
     const compiled: HTMLElement = fixture.nativeElement;
 
-    h.onToggle(PsnPreferenceKeys.harvestTrophies, true);
+    h.onToggle(PSN_PREFERENCE_KEYS.harvestTrophies, true);
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
     expect(compiled.querySelector<HTMLInputElement>('#pref-trophies')?.checked).toBe(true);
 
-    const putReq = httpMock.expectOne(CuratorApi.mePsnPreferences);
+    const putReq = httpMock.expectOne(CURATOR_API.mePsnPreferences);
     putReq.flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
     await Promise.resolve();
@@ -1012,7 +1018,7 @@ describe('PsnSettingsComponent', () => {
     expect(compiled.querySelector<HTMLInputElement>('#pref-trophies')?.checked).toBe(false);
     expect(compiled.textContent).toContain(PREFERENCE_UPDATE_ERROR);
     expect(compiled.querySelector('[id^="psn-card-"], #friend-requests')).toBeNull();
-    httpMock.expectNone(CuratorApi.trophiesSummary);
+    httpMock.expectNone(CURATOR_API.trophiesSummary);
   });
 
   it('renders no friend-requests list while identity harvesting is off', () => {
@@ -1067,8 +1073,8 @@ describe('PsnSettingsComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#friend-request-accept-0')?.click();
     fixture.detectChanges();
 
-    const accept = httpMock.expectOne(CuratorApi.meFriendsByOnlineId(REQUESTER_ONLINE_ID));
-    expect(accept.request.method).toBe(HttpMethods.put);
+    const accept = httpMock.expectOne(CURATOR_API.meFriendsByOnlineId(REQUESTER_ONLINE_ID));
+    expect(accept.request.method).toBe(HTTP_METHODS.put);
     accept.flush(null, statusOf(HttpStatusCode.NoContent));
     fixture.detectChanges();
 
@@ -1086,7 +1092,7 @@ describe('PsnSettingsComponent', () => {
 
     compiled.querySelector<HTMLButtonElement>('#friend-request-accept-0')?.click();
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.meFriendsByOnlineId(REQUESTER_ONLINE_ID)).flush(null, statusOf(HttpStatusCode.InternalServerError));
+    httpMock.expectOne(CURATOR_API.meFriendsByOnlineId(REQUESTER_ONLINE_ID)).flush(null, statusOf(HttpStatusCode.InternalServerError));
     fixture.detectChanges();
 
     expect(compiled.querySelector('#friend-requests-error')?.textContent).toContain(REQUESTER_ONLINE_ID);
@@ -1100,12 +1106,12 @@ describe('PsnSettingsComponent', () => {
 
     h.link();
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.psnLink).flush({});
-    httpMock.expectOne(CuratorApi.me).flush({ sub: SUB, email: null, linked: true, psn: null });
+    httpMock.expectOne(CURATOR_API.psnLink).flush({});
+    httpMock.expectOne(CURATOR_API.me).flush({ sub: SUB, email: null, linked: true, psn: null });
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.mePsnPreferences).flush({ ...ALL_PREFS_OFF, harvest_trophies: true });
+    httpMock.expectOne(CURATOR_API.mePsnPreferences).flush({ ...ALL_PREFS_OFF, harvest_trophies: true });
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.trophiesSummary).flush(TROPHY_SUMMARY);
+    httpMock.expectOne(CURATOR_API.trophiesSummary).flush(TROPHY_SUMMARY);
     fixture.detectChanges();
 
     const card = (fixture.nativeElement as HTMLElement).querySelector('#psn-link-success');
@@ -1133,14 +1139,14 @@ describe('PsnSettingsComponent', () => {
 
     expect(compiled.querySelector('#loading-overlay')).toBeNull();
 
-    h.onToggle(PsnPreferenceKeys.harvestTrophies, true);
+    h.onToggle(PSN_PREFERENCE_KEYS.harvestTrophies, true);
     fixture.detectChanges();
     expect(compiled.querySelector('#loading-overlay')).not.toBeNull();
 
-    const putReq = httpMock.expectOne(CuratorApi.mePsnPreferences);
+    const putReq = httpMock.expectOne(CURATOR_API.mePsnPreferences);
     putReq.flush(null, statusOf(HttpStatusCode.NoContent));
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.trophiesSummary).flush(TROPHY_SUMMARY);
+    httpMock.expectOne(CURATOR_API.trophiesSummary).flush(TROPHY_SUMMARY);
     fixture.detectChanges();
 
     expect(compiled.querySelector('#loading-overlay')).toBeNull();
@@ -1149,9 +1155,9 @@ describe('PsnSettingsComponent', () => {
     fixture.detectChanges();
     expect(compiled.querySelector('#loading-overlay')).not.toBeNull();
 
-    const unlinkReq = httpMock.expectOne(CuratorApi.psnLink);
+    const unlinkReq = httpMock.expectOne(CURATOR_API.psnLink);
     unlinkReq.flush({});
-    const reloadReq = httpMock.expectOne(CuratorApi.me);
+    const reloadReq = httpMock.expectOne(CURATOR_API.me);
     reloadReq.flush({ sub: SUB, email: null, linked: false, psn: null });
     fixture.detectChanges();
 
@@ -1231,7 +1237,7 @@ describe('PsnSettingsComponent', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(RAWG_KEY_REQUIRED_ERROR);
-      httpMock.expectNone(CuratorApi.meEnrichmentKeysRawg);
+      httpMock.expectNone(CURATOR_API.meEnrichmentKeysRawg);
     });
 
     it('setRawgKey() PUTs the key, clears the input, and refreshes status on success', () => {
@@ -1242,13 +1248,13 @@ describe('PsnSettingsComponent', () => {
       h.setRawgKey();
       fixture.detectChanges();
 
-      const putReq = httpMock.expectOne(CuratorApi.meEnrichmentKeysRawg);
-      expect(putReq.request.method).toBe(HttpMethods.put);
+      const putReq = httpMock.expectOne(CURATOR_API.meEnrichmentKeysRawg);
+      expect(putReq.request.method).toBe(HTTP_METHODS.put);
       expect(putReq.request.body).toEqual({ api_key: RAWG_KEY });
       putReq.flush(null, statusOf(HttpStatusCode.NoContent));
 
       httpMock
-        .expectOne(CuratorApi.meEnrichmentKeys)
+        .expectOne(CURATOR_API.meEnrichmentKeys)
         .flush({ rawg_configured: true, opencritic_configured: false, rawg_added_at: null, opencritic_added_at: null });
       fixture.detectChanges();
 
@@ -1263,7 +1269,7 @@ describe('PsnSettingsComponent', () => {
       h.setRawgKey();
       fixture.detectChanges();
 
-      httpMock.expectOne(CuratorApi.meEnrichmentKeysRawg).flush(null, statusOf(HttpStatusCode.InternalServerError));
+      httpMock.expectOne(CURATOR_API.meEnrichmentKeysRawg).flush(null, statusOf(HttpStatusCode.InternalServerError));
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(RAWG_KEY_SAVE_ERROR);
@@ -1274,11 +1280,11 @@ describe('PsnSettingsComponent', () => {
       harness(fixture).deleteRawgKey();
       fixture.detectChanges();
 
-      const deleteReq = httpMock.expectOne(CuratorApi.meEnrichmentKeysRawg);
-      expect(deleteReq.request.method).toBe(HttpMethods.delete);
+      const deleteReq = httpMock.expectOne(CURATOR_API.meEnrichmentKeysRawg);
+      expect(deleteReq.request.method).toBe(HTTP_METHODS.delete);
       deleteReq.flush(null, statusOf(HttpStatusCode.NoContent));
 
-      httpMock.expectOne(CuratorApi.meEnrichmentKeys).flush({
+      httpMock.expectOne(CURATOR_API.meEnrichmentKeys).flush({
         rawg_configured: false,
         opencritic_configured: true,
         rawg_added_at: null,
@@ -1299,13 +1305,13 @@ describe('PsnSettingsComponent', () => {
       h.setOpenCriticKey();
       fixture.detectChanges();
 
-      const putReq = httpMock.expectOne(CuratorApi.meEnrichmentKeysOpencritic);
-      expect(putReq.request.method).toBe(HttpMethods.put);
+      const putReq = httpMock.expectOne(CURATOR_API.meEnrichmentKeysOpencritic);
+      expect(putReq.request.method).toBe(HTTP_METHODS.put);
       expect(putReq.request.body).toEqual({ api_key: OPENCRITIC_KEY });
       putReq.flush(null, statusOf(HttpStatusCode.NoContent));
 
       httpMock
-        .expectOne(CuratorApi.meEnrichmentKeys)
+        .expectOne(CURATOR_API.meEnrichmentKeys)
         .flush({ rawg_configured: false, opencritic_configured: true, rawg_added_at: null, opencritic_added_at: null });
       fixture.detectChanges();
 
@@ -1320,9 +1326,9 @@ describe('PsnSettingsComponent', () => {
       h.setRawgKey();
       fixture.detectChanges();
 
-      httpMock.expectOne(CuratorApi.meEnrichmentKeysRawg).flush(null, statusOf(HttpStatusCode.NoContent));
+      httpMock.expectOne(CURATOR_API.meEnrichmentKeysRawg).flush(null, statusOf(HttpStatusCode.NoContent));
       httpMock
-        .expectOne(CuratorApi.meEnrichmentKeys)
+        .expectOne(CURATOR_API.meEnrichmentKeys)
         .flush({ rawg_configured: true, opencritic_configured: false, rawg_added_at: null, opencritic_added_at: null });
       fixture.detectChanges();
 

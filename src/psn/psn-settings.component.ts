@@ -26,43 +26,58 @@ import {
   PresenceResponse,
   PsnPreferencesResponse,
   RefreshCadence,
-  PsnPreferenceKeys,
-  RefreshCadences,
+  PSN_PREFERENCE_KEYS,
+  REFRESH_CADENCES,
   RefreshScheduleResponse,
   TrophySummaryResponse,
 } from '../curator/curator.models';
 import { LoadingOverlayComponent } from '../shared/loading-overlay/loading-overlay.component';
 import { CatalogMetaDirective, CatalogTitleDirective, SpineLabelDirective } from '../shared/primitives/typography';
 import { PsnStatus, ResolvedPsnStatus } from './psn-status.resolver';
-import { CuratorApi } from '../curator/curator-api';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
+import { CURATOR_API } from '../curator/curator-api';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
+  ACCOUNT_CHANGES_MESSAGE,
   ACCOUNT_DELETE_ERROR,
   ACTION_HISTORY_FILE_NAME,
-  ACCOUNT_CHANGES_MESSAGE,
   ACTION_HISTORY_LOAD_ERROR,
   CHAT_WRITES_DISCLOSURE,
   DEVICE_LINK_CONSOLE_REQUIRED_ERROR,
+  DEVICE_LINK_ERROR,
   DEVICE_LINK_PLACEHOLDER,
+  DEVICE_UNLINK_ERROR,
+  ENRICHMENT_KEY_STATUS_LOAD_ERROR,
+  FRIEND_REQUESTS_LOAD_ERROR,
   FRIEND_WRITES_DISCLOSURE,
   GENERIC_LINK_ERROR_MESSAGE,
-  RAWG_KEY_SAVE_ERROR,
-  REFRESH_CADENCE_LABELS,
-  SCHEDULE_COST_MESSAGE,
-  SCHEDULE_PAUSED_FALLBACK_LABEL,
-  SCHEDULE_PAUSED_LABELS,
   LINK_ERROR_MESSAGES,
   LINK_STATUS_LOAD_ERROR,
   NPSSO_LENGTH,
-  npssoLengthError,
   NPSSO_REQUIRED_ERROR,
+  OPENCRITIC_KEY_REMOVE_ERROR,
+  OPENCRITIC_KEY_REQUIRED_ERROR,
+  OPENCRITIC_KEY_SAVE_ERROR,
   PREFERENCE_UPDATE_ERROR,
+  PRESENCE_LOAD_ERROR,
+  PSN_IDENTITY_LOAD_ERROR,
   PSN_LINKED_MESSAGE,
   PSN_UNLINKED_MESSAGE,
   PSN_UNLINK_ERROR,
+  RAWG_KEY_REMOVE_ERROR,
   RAWG_KEY_REQUIRED_ERROR,
+  RAWG_KEY_SAVE_ERROR,
+  REFRESH_CADENCE_LABELS,
+  REGISTERED_DEVICES_LOAD_ERROR,
+  SCHEDULE_CANCEL_ERROR,
+  SCHEDULE_COST_MESSAGE,
+  SCHEDULE_PAUSED_FALLBACK_LABEL,
+  SCHEDULE_PAUSED_LABELS,
+  SCHEDULE_SAVE_ERROR,
+  TROPHY_SUMMARY_LOAD_ERROR,
+  npssoLengthError,
 } from './psn-settings.messages';
-import { ContentTypes } from '../shared/content-types';
+import { CONTENT_TYPES } from '../shared/content-types';
+import { trimmedOrNull } from '../shared/control-value';
 
 type MeResponse = PsnStatus;
 
@@ -78,6 +93,10 @@ function linkErrorMessage(err: HttpErrorResponse): string {
   const code = (err.error as { detail?: { error?: string } } | null)?.detail?.error;
   return (code ? LINK_ERROR_MESSAGES[code] : undefined) ?? GENERIC_LINK_ERROR_MESSAGE;
 }
+
+const EXPORT_INDENT_SPACES = 2;
+
+const TEMPLATE_URL = './psn-settings.component.html';
 
 @Component({
   selector: 'app-psn-settings',
@@ -97,26 +116,26 @@ function linkErrorMessage(err: HttpErrorResponse): string {
     CatalogTitleDirective,
     SpineLabelDirective,
   ],
-  templateUrl: './psn-settings.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PsnSettingsComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
-  protected readonly cadenceOptions = Object.values(RefreshCadences);
+  protected readonly appUrls = APP_URLS;
+  protected readonly cadenceOptions = Object.values(REFRESH_CADENCES);
   protected readonly cadenceLabels = REFRESH_CADENCE_LABELS;
   protected readonly scheduleCostMessage = SCHEDULE_COST_MESSAGE;
   protected readonly accountChangesMessage = ACCOUNT_CHANGES_MESSAGE;
   protected readonly friendWritesDisclosure = FRIEND_WRITES_DISCLOSURE;
   protected readonly chatWritesDisclosure = CHAT_WRITES_DISCLOSURE;
   protected readonly deviceLinkPlaceholder = DEVICE_LINK_PLACEHOLDER;
-  protected readonly psnPreferenceKeys = PsnPreferenceKeys;
+  protected readonly psnPreferenceKeys = PSN_PREFERENCE_KEYS;
 
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly curator = inject(CuratorService);
   private readonly me = inject(MeService);
 
-  protected readonly npsso = signal('');
+  protected readonly npsso = signal<string | null>(null);
   protected readonly linked = signal(false);
   protected readonly accessTokenExpiresAt = signal<string | null>(null);
   protected readonly refreshTokenExpiresAt = signal<string | null>(null);
@@ -168,18 +187,18 @@ export class PsnSettingsComponent implements OnInit {
   protected readonly schedule = signal<RefreshScheduleResponse | null>(null);
   protected readonly scheduleError = signal<string | null>(null);
   protected readonly scheduleSaving = signal(false);
-  protected readonly scheduleCadence = signal<RefreshCadence>(RefreshCadences.weekly);
+  protected readonly scheduleCadence = signal<RefreshCadence>(REFRESH_CADENCES.weekly);
   protected readonly schedulePsPlusWatch = signal(false);
 
   protected readonly enrichmentKeyStatus = signal<EnrichmentKeyStatusResponse | null>(null);
   protected readonly enrichmentKeyStatusError = signal<string | null>(null);
 
-  protected readonly rawgKeyInput = signal('');
+  protected readonly rawgKeyInput = signal<string | null>(null);
   protected readonly settingRawgKey = signal(false);
   protected readonly deletingRawgKey = signal(false);
   protected readonly rawgKeyError = signal<string | null>(null);
 
-  protected readonly opencriticKeyInput = signal('');
+  protected readonly opencriticKeyInput = signal<string | null>(null);
   protected readonly settingOpencriticKey = signal(false);
   protected readonly deletingOpencriticKey = signal(false);
   protected readonly opencriticKeyError = signal<string | null>(null);
@@ -201,7 +220,7 @@ export class PsnSettingsComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    const resolved = this.route.snapshot.data[RouteDataKeys.status] as ResolvedPsnStatus;
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.status] as ResolvedPsnStatus;
     if (resolved.status === null) {
       this.error.set(LINK_STATUS_LOAD_ERROR);
       return;
@@ -243,7 +262,7 @@ export class PsnSettingsComponent implements OnInit {
           this.scheduleSaving.set(false);
         },
         error: () => {
-          this.scheduleError.set('Unable to save your refresh schedule.');
+          this.scheduleError.set(SCHEDULE_SAVE_ERROR);
           this.scheduleSaving.set(false);
         },
       });
@@ -258,7 +277,7 @@ export class PsnSettingsComponent implements OnInit {
         this.scheduleSaving.set(false);
       },
       error: () => {
-        this.scheduleError.set('Unable to cancel your refresh schedule.');
+        this.scheduleError.set(SCHEDULE_CANCEL_ERROR);
         this.scheduleSaving.set(false);
       },
     });
@@ -272,13 +291,13 @@ export class PsnSettingsComponent implements OnInit {
     this.enrichmentKeyStatusError.set(null);
     this.curator.getEnrichmentKeyStatus().subscribe({
       next: (status) => this.enrichmentKeyStatus.set(status),
-      error: () => this.enrichmentKeyStatusError.set('Unable to load enrichment key status.'),
+      error: () => this.enrichmentKeyStatusError.set(ENRICHMENT_KEY_STATUS_LOAD_ERROR),
     });
   }
 
   private reloadStatus(): Observable<MeResponse | null> {
     this.me.invalidate();
-    return this.http.get<MeResponse>(CuratorApi.me).pipe(
+    return this.http.get<MeResponse>(CURATOR_API.me).pipe(
       catchError(() => {
         this.error.set(LINK_STATUS_LOAD_ERROR);
         return of(null);
@@ -330,7 +349,7 @@ export class PsnSettingsComponent implements OnInit {
         this.trophySummaryLoading.set(false);
       },
       error: () => {
-        this.trophySummaryError.set('Unable to load trophy summary.');
+        this.trophySummaryError.set(TROPHY_SUMMARY_LOAD_ERROR);
         this.trophySummaryLoading.set(false);
       },
     });
@@ -345,7 +364,7 @@ export class PsnSettingsComponent implements OnInit {
         this.identityLoading.set(false);
       },
       error: () => {
-        this.identityError.set('Unable to load PSN identity.');
+        this.identityError.set(PSN_IDENTITY_LOAD_ERROR);
         this.identityLoading.set(false);
       },
     });
@@ -357,7 +376,7 @@ export class PsnSettingsComponent implements OnInit {
       next: (response) => this.friendRequests.set(response.requests),
       error: () => {
         this.friendRequests.set(null);
-        this.friendRequestsError.set('Unable to load friend requests.');
+        this.friendRequestsError.set(FRIEND_REQUESTS_LOAD_ERROR);
       },
     });
   }
@@ -392,7 +411,7 @@ export class PsnSettingsComponent implements OnInit {
         this.presenceLoading.set(false);
       },
       error: () => {
-        this.presenceError.set('Unable to load online presence.');
+        this.presenceError.set(PRESENCE_LOAD_ERROR);
         this.presenceLoading.set(false);
       },
     });
@@ -407,7 +426,7 @@ export class PsnSettingsComponent implements OnInit {
         this.devicesLoading.set(false);
       },
       error: () => {
-        this.devicesError.set('Unable to load registered devices.');
+        this.devicesError.set(REGISTERED_DEVICES_LOAD_ERROR);
         this.devicesLoading.set(false);
       },
     });
@@ -454,7 +473,7 @@ export class PsnSettingsComponent implements OnInit {
       },
       error: () => {
         this.deviceLinkPending.set(null);
-        this.deviceLinkError.set('Unable to link that console.');
+        this.deviceLinkError.set(DEVICE_LINK_ERROR);
       },
     });
   }
@@ -472,7 +491,7 @@ export class PsnSettingsComponent implements OnInit {
       },
       error: () => {
         this.deviceLinkPending.set(null);
-        this.deviceLinkError.set('Unable to unlink that console.');
+        this.deviceLinkError.set(DEVICE_UNLINK_ERROR);
       },
     });
   }
@@ -510,17 +529,17 @@ export class PsnSettingsComponent implements OnInit {
 
   private loadForCategory(category: keyof PsnPreferencesResponse): void {
     switch (category) {
-      case PsnPreferenceKeys.harvestTrophies:
+      case PSN_PREFERENCE_KEYS.harvestTrophies:
         this.loadTrophySummary();
         break;
-      case PsnPreferenceKeys.harvestIdentity:
+      case PSN_PREFERENCE_KEYS.harvestIdentity:
         this.loadIdentity();
         this.loadFriendRequests();
         break;
-      case PsnPreferenceKeys.harvestPresence:
+      case PSN_PREFERENCE_KEYS.harvestPresence:
         this.loadPresence();
         break;
-      case PsnPreferenceKeys.harvestDevices:
+      case PSN_PREFERENCE_KEYS.harvestDevices:
         this.loadDevices();
         break;
     }
@@ -528,16 +547,16 @@ export class PsnSettingsComponent implements OnInit {
 
   private clearForCategory(category: keyof PsnPreferencesResponse): void {
     switch (category) {
-      case PsnPreferenceKeys.harvestTrophies:
+      case PSN_PREFERENCE_KEYS.harvestTrophies:
         this.trophySummary.set(null);
         break;
-      case PsnPreferenceKeys.harvestIdentity:
+      case PSN_PREFERENCE_KEYS.harvestIdentity:
         this.identity.set(null);
         break;
-      case PsnPreferenceKeys.harvestPresence:
+      case PSN_PREFERENCE_KEYS.harvestPresence:
         this.presence.set(null);
         break;
-      case PsnPreferenceKeys.harvestDevices:
+      case PSN_PREFERENCE_KEYS.harvestDevices:
         this.devices.set(null);
         break;
     }
@@ -549,8 +568,8 @@ export class PsnSettingsComponent implements OnInit {
   }
 
   protected link(): void {
-    const token = this.npsso().trim();
-    if (!token) {
+    const token = trimmedOrNull(this.npsso());
+    if (token === null) {
       this.error.set(NPSSO_REQUIRED_ERROR);
       return;
     }
@@ -564,7 +583,7 @@ export class PsnSettingsComponent implements OnInit {
     this.success.set(null);
 
     this.http
-      .post(CuratorApi.psnLink, { npsso: token })
+      .post(CURATOR_API.psnLink, { npsso: token })
       .pipe(
         switchMap(() => this.reloadStatus()),
         finalize(() => this.linking.set(false)),
@@ -572,7 +591,7 @@ export class PsnSettingsComponent implements OnInit {
       .subscribe({
         next: (me) => {
           this.success.set(PSN_LINKED_MESSAGE);
-          this.npsso.set('');
+          this.npsso.set(null);
           this.applyReloadedStatus(me);
         },
         error: (err: HttpErrorResponse) => this.error.set(linkErrorMessage(err)),
@@ -585,7 +604,7 @@ export class PsnSettingsComponent implements OnInit {
     this.success.set(null);
 
     this.http
-      .delete(CuratorApi.psnLink)
+      .delete(CURATOR_API.psnLink)
       .pipe(
         switchMap(() => this.reloadStatus()),
         finalize(() => this.unlinking.set(false)),
@@ -621,7 +640,7 @@ export class PsnSettingsComponent implements OnInit {
       return;
     }
 
-    const blob = new Blob([JSON.stringify(actions, null, 2)], { type: ContentTypes.json });
+    const blob = new Blob([JSON.stringify(actions, null, EXPORT_INDENT_SPACES)], { type: CONTENT_TYPES.json });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -631,8 +650,8 @@ export class PsnSettingsComponent implements OnInit {
   }
 
   protected setRawgKey(): void {
-    const key = this.rawgKeyInput().trim();
-    if (!key) {
+    const key = trimmedOrNull(this.rawgKeyInput());
+    if (key === null) {
       this.rawgKeyError.set(RAWG_KEY_REQUIRED_ERROR);
       return;
     }
@@ -643,7 +662,7 @@ export class PsnSettingsComponent implements OnInit {
     this.curator.setRawgKey(key).subscribe({
       next: () => {
         this.settingRawgKey.set(false);
-        this.rawgKeyInput.set('');
+        this.rawgKeyInput.set(null);
         this.loadEnrichmentKeyStatus();
       },
       error: (err: unknown) => {
@@ -664,15 +683,15 @@ export class PsnSettingsComponent implements OnInit {
       },
       error: () => {
         this.deletingRawgKey.set(false);
-        this.rawgKeyError.set('Failed to remove RAWG key.');
+        this.rawgKeyError.set(RAWG_KEY_REMOVE_ERROR);
       },
     });
   }
 
   protected setOpenCriticKey(): void {
-    const key = this.opencriticKeyInput().trim();
-    if (!key) {
-      this.opencriticKeyError.set('Enter an OpenCritic (RapidAPI) key.');
+    const key = trimmedOrNull(this.opencriticKeyInput());
+    if (key === null) {
+      this.opencriticKeyError.set(OPENCRITIC_KEY_REQUIRED_ERROR);
       return;
     }
 
@@ -682,12 +701,12 @@ export class PsnSettingsComponent implements OnInit {
     this.curator.setOpenCriticKey(key).subscribe({
       next: () => {
         this.settingOpencriticKey.set(false);
-        this.opencriticKeyInput.set('');
+        this.opencriticKeyInput.set(null);
         this.loadEnrichmentKeyStatus();
       },
       error: (err: unknown) => {
         this.settingOpencriticKey.set(false);
-        this.opencriticKeyError.set(extractErrorDetail(err) ?? 'Failed to save OpenCritic key.');
+        this.opencriticKeyError.set(extractErrorDetail(err) ?? OPENCRITIC_KEY_SAVE_ERROR);
       },
     });
   }
@@ -703,7 +722,7 @@ export class PsnSettingsComponent implements OnInit {
       },
       error: () => {
         this.deletingOpencriticKey.set(false);
-        this.opencriticKeyError.set('Failed to remove OpenCritic key.');
+        this.opencriticKeyError.set(OPENCRITIC_KEY_REMOVE_ERROR);
       },
     });
   }
@@ -720,7 +739,7 @@ export class PsnSettingsComponent implements OnInit {
     this.deletingAccount.set(true);
     this.deleteError.set(null);
 
-    this.http.delete(CuratorApi.me).subscribe({
+    this.http.delete(CURATOR_API.me).subscribe({
       next: () => {
         this.deletingAccount.set(false);
         this.confirmingDelete.set(false);

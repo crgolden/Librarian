@@ -6,10 +6,12 @@ export interface BreadcrumbItem {
   link?: string | string[];
 }
 
+const TEMPLATE_URL = './breadcrumb.component.html';
+
 @Component({
   selector: 'app-breadcrumb',
   imports: [RouterLink],
-  templateUrl: './breadcrumb.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BreadcrumbComponent {

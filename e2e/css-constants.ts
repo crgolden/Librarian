@@ -1,4 +1,4 @@
-export const CssValues = {
+export const CSS_VALUES = {
   none: 'none',
   normal: 'normal',
   fixed: 'fixed',
@@ -8,6 +8,6 @@ export const CssValues = {
   darkColorScheme: 'dark',
 } as const;
 
-export const ColorSchemeQueries = {
+export const COLOR_SCHEME_QUERIES = {
   light: '(prefers-color-scheme: light)',
 } as const;

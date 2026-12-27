@@ -4,9 +4,9 @@ import {
   ALL_CATALOG_KINDS,
   CatalogKind,
   CatalogSortField,
-  CatalogSortFields,
-  ContentKinds,
-  SortDirections,
+  CATALOG_SORT_FIELDS,
+  CONTENT_KINDS,
+  SORT_DIRECTIONS,
 } from '../curator/curator.models';
 import { trimmedOrNull } from '../shared/control-value';
 import { catalogSortValue } from './catalog-sort';
@@ -16,7 +16,7 @@ export { catalogSortValue };
 export const CATALOG_PAGE_SIZE = 50;
 export const CATALOG_PAGE_SIZE_CEILING = 200;
 export const CATALOG_PAGE_SIZE_KEY = 'catalog';
-export const CatalogQueryParams = {
+export const CATALOG_QUERY_PARAMS = {
   q: 'q',
   franchise: 'franchise',
   genre: 'genre',
@@ -28,25 +28,24 @@ export const CatalogQueryParams = {
   pageSize: 'pageSize',
 } as const;
 
-export const DEFAULT_CATALOG_KIND: CatalogKind = ContentKinds.game;
-export const DEFAULT_CATALOG_SORT = catalogSortValue(CatalogSortFields.title, SortDirections.asc);
+export const DEFAULT_CATALOG_SORT = catalogSortValue(CATALOG_SORT_FIELDS.title, SORT_DIRECTIONS.asc);
 
 export const CATALOG_KIND_OPTIONS: readonly { value: CatalogKind; label: string }[] = [
-  { value: ContentKinds.game, label: 'Games' },
-  { value: ContentKinds.mediaApp, label: 'Media apps' },
-  { value: ContentKinds.addOn, label: 'Add-ons' },
-  { value: ContentKinds.demo, label: 'Demos' },
-  { value: ContentKinds.soundtrack, label: 'Soundtracks' },
-  { value: ContentKinds.theme, label: 'Themes' },
-  { value: ContentKinds.subscription, label: 'Subscriptions' },
+  { value: CONTENT_KINDS.game, label: 'Games' },
+  { value: CONTENT_KINDS.mediaApp, label: 'Media apps' },
+  { value: CONTENT_KINDS.addOn, label: 'Add-ons' },
+  { value: CONTENT_KINDS.demo, label: 'Demos' },
+  { value: CONTENT_KINDS.soundtrack, label: 'Soundtracks' },
+  { value: CONTENT_KINDS.theme, label: 'Themes' },
+  { value: CONTENT_KINDS.subscription, label: 'Subscriptions' },
   { value: ALL_CATALOG_KINDS, label: 'Everything' },
 ];
 
 export const CATALOG_SORT_OPTIONS: readonly { value: string; label: string }[] = [
-  { value: catalogSortValue(CatalogSortFields.title, SortDirections.asc), label: 'Title (A–Z)' },
-  { value: catalogSortValue(CatalogSortFields.title, SortDirections.desc), label: 'Title (Z–A)' },
-  { value: catalogSortValue(CatalogSortFields.price, SortDirections.asc), label: 'Price (low to high)' },
-  { value: catalogSortValue(CatalogSortFields.price, SortDirections.desc), label: 'Price (high to low)' },
+  { value: catalogSortValue(CATALOG_SORT_FIELDS.title, SORT_DIRECTIONS.asc), label: 'Title (A–Z)' },
+  { value: catalogSortValue(CATALOG_SORT_FIELDS.title, SORT_DIRECTIONS.desc), label: 'Title (Z–A)' },
+  { value: catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.asc), label: 'Price (low to high)' },
+  { value: catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.desc), label: 'Price (high to low)' },
 ];
 
 const KIND_VALUES: ReadonlySet<string> = new Set(CATALOG_KIND_OPTIONS.map((option) => option.value));
@@ -58,7 +57,7 @@ function text(params: Params, key: string): string | null {
 }
 
 export function catalogPageSizeFrom(params: Params): number {
-  const requested = Number(params[CatalogQueryParams.pageSize]);
+  const requested = Number(params[CATALOG_QUERY_PARAMS.pageSize]);
   if (!Number.isInteger(requested) || requested < 1) {
     return CATALOG_PAGE_SIZE;
   }
@@ -66,20 +65,20 @@ export function catalogPageSizeFrom(params: Params): number {
 }
 
 export function catalogPageFrom(params: Params): number {
-  const requested = Number(params[CatalogQueryParams.page]);
+  const requested = Number(params[CATALOG_QUERY_PARAMS.page]);
   return Number.isInteger(requested) && requested > 0 ? requested : 1;
 }
 
 export function catalogKindFrom(params: Params): CatalogKind {
-  const requested = text(params, CatalogQueryParams.kind);
+  const requested = text(params, CATALOG_QUERY_PARAMS.kind);
   return requested !== null && KIND_VALUES.has(requested)
     ? (requested as CatalogKind)
-    : DEFAULT_CATALOG_KIND;
+    : CONTENT_KINDS.game;
 }
 
 export function catalogSortValueFrom(params: Params): string {
-  const field = text(params, CatalogQueryParams.sort);
-  const direction = text(params, CatalogQueryParams.sortDir);
+  const field = text(params, CATALOG_QUERY_PARAMS.sort);
+  const direction = text(params, CATALOG_QUERY_PARAMS.sortDir);
   if (field === null || direction === null) {
     return DEFAULT_CATALOG_SORT;
   }
@@ -88,19 +87,19 @@ export function catalogSortValueFrom(params: Params): string {
 }
 
 export function catalogSearchFrom(params: Params): string | null {
-  return text(params, CatalogQueryParams.q);
+  return text(params, CATALOG_QUERY_PARAMS.q);
 }
 
 export function catalogFranchiseFrom(params: Params): string | null {
-  return text(params, CatalogQueryParams.franchise);
+  return text(params, CATALOG_QUERY_PARAMS.franchise);
 }
 
 export function catalogGenreFrom(params: Params): string | null {
-  return text(params, CatalogQueryParams.genre);
+  return text(params, CATALOG_QUERY_PARAMS.genre);
 }
 
 export function catalogTierFrom(params: Params): string | null {
-  return text(params, CatalogQueryParams.aaaTier);
+  return text(params, CATALOG_QUERY_PARAMS.aaaTier);
 }
 
 export function catalogQueryFromParams(params: Params): CatalogGamesQuery {
@@ -114,7 +113,7 @@ export function catalogQueryFromParams(params: Params): CatalogGamesQuery {
     aaaTier: catalogTierFrom(params) ?? undefined,
     kind: catalogKindFrom(params),
     sort: sort as CatalogSortField,
-    sortDir: sortDir === SortDirections.desc ? SortDirections.desc : SortDirections.asc,
+    sortDir: sortDir === SORT_DIRECTIONS.desc ? SORT_DIRECTIONS.desc : SORT_DIRECTIONS.asc,
     limit: pageSize,
     offset: (catalogPageFrom(params) - 1) * pageSize,
   };

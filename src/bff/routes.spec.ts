@@ -39,10 +39,10 @@ import {
   randomState,
 } from 'openid-client';
 import { newCount, newEmailAddress, newHostname, newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
-import { BffErrors, buildBffRouter, ID_TOKEN_HINT_PARAMETER, requireCsrf } from './routes';
-import { BffPaths, BffRoutes, ClaimTypes, CSRF_HEADER, CSRF_HEADER_VALUE, MISSING_CSRF_ERROR, SID_QUERY_PARAMETER } from '../shared/bff-contract';
-import { AppUrls } from '../app/app-paths';
-import { UrlSchemes } from '../testing/url-constants';
+import { BFF_ERRORS, buildBffRouter, ID_TOKEN_HINT_PARAMETER, requireCsrf } from './routes';
+import { BFF_PATHS, BFF_ROUTES, CLAIM_TYPES, CSRF_HEADER, CSRF_HEADER_VALUE, MISSING_CSRF_ERROR, SID_QUERY_PARAMETER } from '../shared/bff-contract';
+import { APP_URLS } from '../app/app-paths';
+import { URL_SCHEMES } from '../testing/url-constants';
 
 type UserInfo = Awaited<ReturnType<typeof fetchUserInfo>>;
 
@@ -101,11 +101,11 @@ function makeReq(overrides: {
 } = {}): Request {
   return {
     headers: { host: newHostname(), ...(overrides.headers ?? {}) },
-    protocol: UrlSchemes.https,
+    protocol: URL_SCHEMES.https,
     session: makeSession(overrides.session),
     sessionID: overrides.sessionID ?? newId(),
     query: overrides.query ?? {},
-    originalUrl: overrides.originalUrl ?? `${BffPaths.callback}?code=${newText()}&state=${OAUTH_STATE}`,
+    originalUrl: overrides.originalUrl ?? `${BFF_PATHS.callback}?code=${newText()}&state=${OAUTH_STATE}`,
   } as unknown as Request;
 }
 
@@ -151,9 +151,9 @@ describe('requireCsrf', () => {
   });
 });
 
-describe(BffPaths.login, () => {
+describe(BFF_PATHS.login, () => {
   function handler() {
-    const fns = handlersRegisteredFor(BffRoutes.login);
+    const fns = handlersRegisteredFor(BFF_ROUTES.login);
     return fns[fns.length - 1] as (req: Request, res: Response) => Promise<void>;
   }
 
@@ -178,16 +178,16 @@ describe(BffPaths.login, () => {
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.InternalServerError);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.loginFailed });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.loginFailed });
   });
 
   it('stores a same-origin returnTo path from the query string', async () => {
-    const req = makeReq({ query: { returnTo: AppUrls.account } });
+    const req = makeReq({ query: { returnTo: APP_URLS.account } });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
-    expect((req.session as unknown as Session).returnTo).toBe(AppUrls.account);
+    expect((req.session as unknown as Session).returnTo).toBe(APP_URLS.account);
   });
 
   it('falls back to "/" for an unsafe returnTo (open-redirect guard)', async () => {
@@ -196,7 +196,7 @@ describe(BffPaths.login, () => {
 
     await handler()(req, res as unknown as Response);
 
-    expect((req.session as unknown as Session).returnTo).toBe(AppUrls.home);
+    expect((req.session as unknown as Session).returnTo).toBe(APP_URLS.home);
   });
 
   it('falls back to "/" when returnTo is absent', async () => {
@@ -205,13 +205,13 @@ describe(BffPaths.login, () => {
 
     await handler()(req, res as unknown as Response);
 
-    expect((req.session as unknown as Session).returnTo).toBe(AppUrls.home);
+    expect((req.session as unknown as Session).returnTo).toBe(APP_URLS.home);
   });
 });
 
-describe(BffPaths.callback, () => {
+describe(BFF_PATHS.callback, () => {
   function handler() {
-    const fns = handlersRegisteredFor(BffRoutes.callback);
+    const fns = handlersRegisteredFor(BFF_ROUTES.callback);
     return fns[fns.length - 1] as (req: Request, res: Response) => Promise<void>;
   }
 
@@ -222,7 +222,7 @@ describe(BffPaths.callback, () => {
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.BadRequest);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.invalidSessionState });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.invalidSessionState });
   });
 
   it('responds 500 when the ID token has no sub claim', async () => {
@@ -241,7 +241,7 @@ describe(BffPaths.callback, () => {
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.InternalServerError);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.missingSub });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.missingSub });
   });
 
   it('stores tokens in session and redirects to "/" on success', async () => {
@@ -268,7 +268,7 @@ describe(BffPaths.callback, () => {
     expect(session.pkceCodeVerifier).toBeUndefined();
     expect(session.oauthState).toBeUndefined();
     expect(session.save).toHaveBeenCalledOnce();
-    expect(res.redirect).toHaveBeenCalledWith(AppUrls.home);
+    expect(res.redirect).toHaveBeenCalledWith(APP_URLS.home);
   });
 
   it('redirects to the stored returnTo path and clears it from the session', async () => {
@@ -282,13 +282,13 @@ describe(BffPaths.callback, () => {
     vi.mocked(fetchUserInfo).mockResolvedValueOnce(userInfoOf({ sub: USER_SUB, name: newText() }));
 
     const req = makeReq({
-      session: { pkceCodeVerifier: PKCE_VERIFIER, oauthState: OAUTH_STATE, returnTo: AppUrls.account },
+      session: { pkceCodeVerifier: PKCE_VERIFIER, oauthState: OAUTH_STATE, returnTo: APP_URLS.account },
     });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
-    expect(res.redirect).toHaveBeenCalledWith(AppUrls.account);
+    expect(res.redirect).toHaveBeenCalledWith(APP_URLS.account);
     expect((req.session as unknown as Session).returnTo).toBeUndefined();
   });
 
@@ -302,7 +302,7 @@ describe(BffPaths.callback, () => {
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.InternalServerError);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.callbackFailed });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.callbackFailed });
   });
 
   it('flattens array claim values into one entry per element', async () => {
@@ -330,9 +330,9 @@ describe(BffPaths.callback, () => {
   });
 });
 
-describe(BffPaths.user, () => {
+describe(BFF_PATHS.user, () => {
   function handler() {
-    const fns = handlersRegisteredFor(BffRoutes.user);
+    const fns = handlersRegisteredFor(BFF_ROUTES.user);
     return fns[1] as (req: Request, res: Response) => void;
   }
 
@@ -351,8 +351,8 @@ describe(BffPaths.user, () => {
       sessionID: EXPRESS_SESSION_ID,
       session: {
         claims: [
-          { type: ClaimTypes.sub, value: USER_SUB },
-          { type: ClaimTypes.sid, value: PROVIDER_SESSION_ID },
+          { type: CLAIM_TYPES.sub, value: USER_SUB },
+          { type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID },
         ],
       },
     });
@@ -362,7 +362,7 @@ describe(BffPaths.user, () => {
 
     expect(res.json).toHaveBeenCalledWith(
       expect.arrayContaining([
-        { type: ClaimTypes.logoutUrl, value: `${BffPaths.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SESSION_ID}` },
+        { type: CLAIM_TYPES.logoutUrl, value: `${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SESSION_ID}` },
       ]),
     );
     const [emitted] = vi.mocked(res.json).mock.calls[0] as [{ type: string; value: string }[]];
@@ -372,21 +372,21 @@ describe(BffPaths.user, () => {
   it('omits the sid parameter entirely when the provider issued no sid claim', () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
-      session: { claims: [{ type: ClaimTypes.sub, value: USER_SUB }] },
+      session: { claims: [{ type: CLAIM_TYPES.sub, value: USER_SUB }] },
     });
     const res = makeRes();
 
     handler()(req, res as unknown as Response);
 
     expect(res.json).toHaveBeenCalledWith(
-      expect.arrayContaining([{ type: ClaimTypes.logoutUrl, value: BffPaths.logout }]),
+      expect.arrayContaining([{ type: CLAIM_TYPES.logoutUrl, value: BFF_PATHS.logout }]),
     );
   });
 });
 
-describe(BffPaths.logout, () => {
+describe(BFF_PATHS.logout, () => {
   function handler() {
-    const fns = handlersRegisteredFor(BffRoutes.logout);
+    const fns = handlersRegisteredFor(BFF_ROUTES.logout);
     return fns[fns.length - 1] as (req: Request, res: Response) => Promise<void>;
   }
 
@@ -394,42 +394,42 @@ describe(BffPaths.logout, () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: {},
-      session: { claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.BadRequest);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.invalidSessionIdentifier });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.invalidSessionIdentifier });
   });
 
   it('responds 400 when sid carries the express session id rather than the provider sid', async () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: { sid: EXPRESS_SESSION_ID },
-      session: { claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.BadRequest);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.invalidSessionIdentifier });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.invalidSessionIdentifier });
   });
 
   it('responds 400 when sid does not match the provider sid claim', async () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: { sid: newId() },
-      session: { claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
     expect(res.status).toHaveBeenCalledWith(HttpStatusCode.BadRequest);
-    expect(res.json).toHaveBeenCalledWith({ error: BffErrors.invalidSessionIdentifier });
+    expect(res.json).toHaveBeenCalledWith({ error: BFF_ERRORS.invalidSessionIdentifier });
   });
 
   it('destroys the session and redirects with id_token_hint when an ID token is stored', async () => {
@@ -439,7 +439,7 @@ describe(BffPaths.logout, () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: { sid: PROVIDER_SESSION_ID },
-      session: { idToken: ID_TOKEN, claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { idToken: ID_TOKEN, claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 
@@ -459,13 +459,13 @@ describe(BffPaths.logout, () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: { sid: PROVIDER_SESSION_ID },
-      session: { idToken: undefined, claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { idToken: undefined, claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 
     await handler()(req, res as unknown as Response);
 
-    expect(res.redirect).toHaveBeenCalledWith(AppUrls.home);
+    expect(res.redirect).toHaveBeenCalledWith(APP_URLS.home);
   });
 
   it('redirects without id_token_hint when no ID token is in the session', async () => {
@@ -476,7 +476,7 @@ describe(BffPaths.logout, () => {
     const req = makeReq({
       sessionID: EXPRESS_SESSION_ID,
       query: { sid: PROVIDER_SESSION_ID },
-      session: { idToken: undefined, claims: [{ type: ClaimTypes.sid, value: PROVIDER_SESSION_ID }] },
+      session: { idToken: undefined, claims: [{ type: CLAIM_TYPES.sid, value: PROVIDER_SESSION_ID }] },
     });
     const res = makeRes();
 

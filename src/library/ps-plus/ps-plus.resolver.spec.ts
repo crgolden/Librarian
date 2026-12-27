@@ -5,7 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { psPlusRotationResolver, ResolvedPsPlusRotation } from './ps-plus.resolver';
 import { CuratorService } from '../../curator/curator.service';
 import { PsPlusRotationResponse } from '../../curator/curator.models';
-import { ResolvedStatuses } from '../../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../../shared/resolved-status';
 
 const ROTATION: PsPlusRotationResponse = {
   catalog_walked_at: null,
@@ -33,7 +33,7 @@ describe('psPlusRotationResolver', () => {
   it('resolves the rotation Curator reports', async () => {
     const result = await resolve({ getPsPlusRotation: () => of(ROTATION) });
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, rotation: ROTATION });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, rotation: ROTATION });
   });
 
   it('reads a 404 as "no PSN link" rather than as a failure', async () => {
@@ -41,7 +41,7 @@ describe('psPlusRotationResolver', () => {
       getPsPlusRotation: () => throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })),
     });
 
-    expect(result).toEqual({ status: ResolvedStatuses.notLinked });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.notLinked });
   });
 
   it('degrades any other failure to an error result rather than throwing', async () => {
@@ -49,6 +49,6 @@ describe('psPlusRotationResolver', () => {
       getPsPlusRotation: () => throwError(() => new HttpErrorResponse({ status: HttpStatusCode.InternalServerError })),
     });
 
-    expect(result).toEqual({ status: ResolvedStatuses.error });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.error });
   });
 });

@@ -3,8 +3,8 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { CuratorService } from '../curator/curator.service';
-import { CollectionKinds, ConsoleResponse, DefinitionDetailResponse, DefinitionResponse, ProfileDefinitionResponse, StorageDeviceResponse } from '../curator/curator.models';
-import { RouteParams } from '../app/app-paths';
+import { COLLECTION_KINDS, ConsoleResponse, DefinitionDetailResponse, DefinitionResponse, ProfileDefinitionResponse, StorageDeviceResponse } from '../curator/curator.models';
+import { ROUTE_PARAMS } from '../app/app-paths';
 import { statusCodeOf } from '../shared/http-status';
 
 export interface ResolvedInstalls {
@@ -19,7 +19,7 @@ export const NO_INSTALLS: ResolvedInstalls = {
   deviceInstalls: [],
 };
 
-export const CollectionsModes = {
+export const COLLECTIONS_MODES = {
   list: 'list',
   listError: 'list-error',
   detail: 'detail',
@@ -30,18 +30,18 @@ export const CollectionsModes = {
 } as const;
 
 export type ResolvedCollections =
-  | { mode: typeof CollectionsModes.list; definitions: DefinitionResponse[]; consoles: ConsoleResponse[] }
-  | { mode: typeof CollectionsModes.listError; consoles: ConsoleResponse[] }
+  | { mode: typeof COLLECTIONS_MODES.list; definitions: DefinitionResponse[]; consoles: ConsoleResponse[] }
+  | { mode: typeof COLLECTIONS_MODES.listError; consoles: ConsoleResponse[] }
   | {
-      mode: typeof CollectionsModes.detail;
+      mode: typeof COLLECTIONS_MODES.detail;
       definition: DefinitionDetailResponse;
       consoles: ConsoleResponse[];
       installs: ResolvedInstalls;
     }
-  | { mode: typeof CollectionsModes.detailError; consoles: ConsoleResponse[] }
-  | { mode: typeof CollectionsModes.viewer; definitions: ProfileDefinitionResponse[]; followedIds: string[] }
-  | { mode: typeof CollectionsModes.viewerForbidden }
-  | { mode: typeof CollectionsModes.viewerError };
+  | { mode: typeof COLLECTIONS_MODES.detailError; consoles: ConsoleResponse[] }
+  | { mode: typeof COLLECTIONS_MODES.viewer; definitions: ProfileDefinitionResponse[]; followedIds: string[] }
+  | { mode: typeof COLLECTIONS_MODES.viewerForbidden }
+  | { mode: typeof COLLECTIONS_MODES.viewerError };
 
 type Attempt<T> = { ok: true; value: T } | { ok: false };
 
@@ -64,7 +64,7 @@ export function installConsoleIdFor(definition: DefinitionDetailResponse | null)
   if (target !== null) {
     return target;
   }
-  return definition.kind === CollectionKinds.capacityFill ? (definition.console_id ?? null) : null;
+  return definition.kind === COLLECTION_KINDS.capacityFill ? (definition.console_id ?? null) : null;
 }
 
 function installsFor(curator: CuratorService, consoleId: string): Observable<ResolvedInstalls> {
@@ -85,7 +85,7 @@ function installsFor(curator: CuratorService, consoleId: string): Observable<Res
 
 export const ownerCollectionsResolver: ResolveFn<ResolvedCollections> = (route: ActivatedRouteSnapshot) => {
   const curator = inject(CuratorService);
-  const definitionId = route.paramMap.get(RouteParams.definitionId);
+  const definitionId = route.paramMap.get(ROUTE_PARAMS.definitionId);
 
   if (definitionId !== null) {
     return forkJoin({
@@ -94,13 +94,13 @@ export const ownerCollectionsResolver: ResolveFn<ResolvedCollections> = (route: 
     }).pipe(
       switchMap(({ definition, consoles }) => {
         if (!definition.ok) {
-          return of<ResolvedCollections>({ mode: CollectionsModes.detailError, consoles });
+          return of<ResolvedCollections>({ mode: COLLECTIONS_MODES.detailError, consoles });
         }
         const consoleId = installConsoleIdFor(definition.value);
         const installs = consoleId === null ? of(NO_INSTALLS) : installsFor(curator, consoleId);
         return installs.pipe(
           map((resolvedInstalls): ResolvedCollections => ({
-            mode: CollectionsModes.detail,
+            mode: COLLECTIONS_MODES.detail,
             definition: definition.value,
             consoles,
             installs: resolvedInstalls,
@@ -115,16 +115,16 @@ export const ownerCollectionsResolver: ResolveFn<ResolvedCollections> = (route: 
     consoles: consolesBestEffort(curator),
   }).pipe(
     map(({ definitions, consoles }): ResolvedCollections =>
-      definitions.ok ? { mode: CollectionsModes.list, definitions: definitions.value, consoles } : { mode: CollectionsModes.listError, consoles },
+      definitions.ok ? { mode: COLLECTIONS_MODES.list, definitions: definitions.value, consoles } : { mode: COLLECTIONS_MODES.listError, consoles },
     ),
   );
 };
 
 export const viewerCollectionsResolver: ResolveFn<ResolvedCollections> = (route: ActivatedRouteSnapshot) => {
   const curator = inject(CuratorService);
-  const sub = route.paramMap.get(RouteParams.sub);
+  const sub = route.paramMap.get(ROUTE_PARAMS.sub);
   if (sub === null) {
-    return of<ResolvedCollections>({ mode: CollectionsModes.viewerError });
+    return of<ResolvedCollections>({ mode: COLLECTIONS_MODES.viewerError });
   }
 
   return forkJoin({
@@ -133,13 +133,13 @@ export const viewerCollectionsResolver: ResolveFn<ResolvedCollections> = (route:
   }).pipe(
     map(
       ({ definitions, followed }): ResolvedCollections => ({
-        mode: CollectionsModes.viewer,
+        mode: COLLECTIONS_MODES.viewer,
         definitions,
         followedIds: followed.map((definition) => definition.definition_id),
       }),
     ),
     catchError((err: HttpErrorResponse) =>
-      of<ResolvedCollections>(statusCodeOf(err) === HttpStatusCode.Forbidden ? { mode: CollectionsModes.viewerForbidden } : { mode: CollectionsModes.viewerError }),
+      of<ResolvedCollections>(statusCodeOf(err) === HttpStatusCode.Forbidden ? { mode: COLLECTIONS_MODES.viewerForbidden } : { mode: COLLECTIONS_MODES.viewerError }),
     ),
   );
 };

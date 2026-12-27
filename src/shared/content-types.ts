@@ -1,4 +1,4 @@
-export const ContentTypes = {
+export const CONTENT_TYPES = {
   json: 'application/json',
   plainText: 'text/plain',
   xml: 'application/xml',

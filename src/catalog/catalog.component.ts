@@ -5,7 +5,7 @@ import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { ButtonGhostDirective, ButtonPrimaryDirective, CardDirective, PageSectionDirective } from '@crgolden/modules/primitives';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import { CatalogGamesQuery, CuratorService } from '../curator/curator.service';
-import { AaaTiers, CatalogGamesResponse, CatalogKind, CatalogPriceResponse, GameSummaryResponse } from '../curator/curator.models';
+import { AAA_TIERS, CatalogGamesResponse, CatalogKind, CatalogPriceResponse, GameSummaryResponse } from '../curator/curator.models';
 import { RawgAttributionComponent } from '../app/shared/attribution/rawg-attribution.component';
 import { LoadingOverlayComponent } from '../shared/loading-overlay/loading-overlay.component';
 import { PageSizeComponent } from '../shared/page-size/page-size.component';
@@ -17,7 +17,7 @@ import {
   CATALOG_PAGE_SIZE_CEILING,
   CATALOG_PAGE_SIZE_KEY,
   CATALOG_SORT_OPTIONS,
-  CatalogQueryParams,
+  CATALOG_QUERY_PARAMS,
   catalogFranchiseFrom,
   catalogGenreFrom,
   catalogKindFrom,
@@ -30,6 +30,7 @@ import {
   catalogTierFrom,
 } from './catalog.query';
 import { nullIfEmpty, trimmedOrNull } from '../shared/control-value';
+import { metaLineOf } from '../shared/meta-line';
 import { storeProductUrl } from './store-links';
 
 export {
@@ -37,7 +38,6 @@ export {
   CATALOG_PAGE_SIZE_CEILING,
   CATALOG_PAGE_SIZE_KEY,
   CATALOG_SORT_OPTIONS,
-  DEFAULT_CATALOG_KIND,
   DEFAULT_CATALOG_SORT,
 } from './catalog.query';
 import { contentKindLabel } from './content-kind-labels';
@@ -51,7 +51,7 @@ import {
   CATALOG_TIER_CONTROL_ID,
   catalogTitleId,
 } from './catalog-ids';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
   ANY_OPTION_LABEL,
   CATALOG_EMPTY_MESSAGE,
@@ -60,6 +60,7 @@ import {
   FREE_LABEL,
   FREE_WITH_PS_PLUS_LABEL,
 } from './catalog.messages';
+import { KEEP_OTHER_QUERY_PARAMS } from '../shared/query-params-handling';
 
 export const CENTS_PER_DOLLAR = 100;
 export const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -81,6 +82,8 @@ export function priceLine(price: CatalogPriceResponse | null | undefined): strin
   return discounted ?? base;
 }
 
+const TEMPLATE_URL = './catalog.component.html';
+
 @Component({
   selector: 'app-catalog',
   imports: [
@@ -97,11 +100,11 @@ export function priceLine(price: CatalogPriceResponse | null | undefined): strin
     CatalogTitleDirective,
     SpineLabelDirective,
   ],
-  templateUrl: './catalog.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogComponent {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly catalogTitleId = catalogTitleId;
   protected readonly kindControlId = CATALOG_KIND_CONTROL_ID;
   protected readonly sortControlId = CATALOG_SORT_CONTROL_ID;
@@ -109,7 +112,7 @@ export class CatalogComponent {
   protected readonly franchiseControlId = CATALOG_FRANCHISE_CONTROL_ID;
   protected readonly genreControlId = CATALOG_GENRE_CONTROL_ID;
   protected readonly tierControlId = CATALOG_TIER_CONTROL_ID;
-  protected readonly accentedTier = AaaTiers.aaa;
+  protected readonly accentedTier = AAA_TIERS.aaa;
   protected readonly emptyMessage = CATALOG_EMPTY_MESSAGE;
   protected readonly emptyPageRange = EMPTY_PAGE_RANGE;
   protected readonly anyOptionLabel = ANY_OPTION_LABEL;
@@ -165,12 +168,12 @@ export class CatalogComponent {
         this.applyPage(response);
       });
 
-    this.genreOptions.set((this.route.snapshot.data[RouteDataKeys.genres] as string[] | undefined) ?? []);
+    this.genreOptions.set((this.route.snapshot.data[ROUTE_DATA_KEYS.genres] as string[] | undefined) ?? []);
 
     this.loadedKey = catalogQueryKey(catalogQueryFromParams(this.route.snapshot.queryParams));
     this.readControlsFrom(this.route.snapshot.queryParams);
 
-    const resolved = this.route.snapshot.data[RouteDataKeys.catalog] as CatalogGamesResponse | null;
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.catalog] as CatalogGamesResponse | null;
     if (resolved === null) {
       this.error.set(CATALOG_LOAD_ERROR);
     } else {
@@ -193,8 +196,8 @@ export class CatalogComponent {
     this.seedPageSizeFromPreference();
   }
 
-  protected metaLine(game: GameSummaryResponse): string {
-    return [game.franchise, game.aaa_tier].filter((part) => !!part).join(' · ');
+  protected metaLine(game: GameSummaryResponse): string | null {
+    return metaLineOf(game.franchise, game.aaa_tier);
   }
 
   protected storeUrl(game: GameSummaryResponse): string | null {
@@ -240,7 +243,7 @@ export class CatalogComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { ...queryParams, page: null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
     });
   }
 
@@ -257,14 +260,14 @@ export class CatalogComponent {
 
   private keepChoicesMadeBeforeHydration(): void {
     const renderedKind = this.serverRenderedSelectValue(CATALOG_KIND_CONTROL_ID);
-    const chosenKind = catalogKindFrom({ [CatalogQueryParams.kind]: renderedKind });
+    const chosenKind = catalogKindFrom({ [CATALOG_QUERY_PARAMS.kind]: renderedKind });
     if (renderedKind === chosenKind && chosenKind !== this.kind()) {
       this.kind.set(chosenKind);
       this.onKindChange(chosenKind);
     }
     const renderedSort = this.serverRenderedSelectValue(CATALOG_SORT_CONTROL_ID);
     const [sort, sortDir] = (renderedSort ?? this.sortValue()).split(':');
-    const chosenSort = catalogSortValueFrom({ [CatalogQueryParams.sort]: sort, [CatalogQueryParams.sortDir]: sortDir });
+    const chosenSort = catalogSortValueFrom({ [CATALOG_QUERY_PARAMS.sort]: sort, [CATALOG_QUERY_PARAMS.sortDir]: sortDir });
     if (renderedSort === chosenSort && chosenSort !== this.sortValue()) {
       this.sortValue.set(chosenSort);
       this.onSortChange(chosenSort);
@@ -307,7 +310,7 @@ export class CatalogComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { pageSize: preferred },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
       replaceUrl: true,
     });
   }

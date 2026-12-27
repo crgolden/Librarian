@@ -1,20 +1,20 @@
-export const HtmlLinkTargets = {
+export const HTML_LINK_TARGETS = {
   blank: '_blank',
 } as const;
 
-export const AriaCurrentValues = {
+export const ARIA_CURRENT_VALUES = {
   page: 'page',
 } as const;
 
-export const AriaLiveValues = {
+export const ARIA_LIVE_VALUES = {
   polite: 'polite',
 } as const;
 
-export const UserEventKeys = {
+export const USER_EVENT_KEYS = {
   escape: '{Escape}',
 } as const;
 
-export const LinkRelTokens = {
+export const LINK_REL_TOKENS = {
   noopener: 'noopener',
   noreferrer: 'noreferrer',
   nofollow: 'nofollow',

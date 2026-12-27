@@ -7,7 +7,9 @@ import {
   routeTemplateFor,
   UNMATCHED_SUFFIX,
 } from './span-route-name';
-import { HttpMethods } from '../bff/http-headers';
+import { HTTP_METHODS } from '../bff/http-headers';
+
+const UNMOUNTED = ROOT_ROUTE.slice(ROOT_ROUTE.length);
 
 const { getActiveSpan } = vi.hoisted(() => ({ getActiveSpan: vi.fn() }));
 
@@ -21,7 +23,7 @@ function segment(): string {
 }
 
 function makeReq(parts: Partial<Request>): Request {
-  return { method: HttpMethods.get, path: ROOT_ROUTE, baseUrl: '', ...parts } as Request;
+  return { method: HTTP_METHODS.get, path: ROOT_ROUTE, baseUrl: UNMOUNTED, ...parts } as Request;
 }
 
 function makeRes() {
@@ -45,7 +47,7 @@ describe('routeTemplateFor', () => {
   it('keeps a parameterised pattern rather than the concrete value', () => {
     const collection = segment();
     const pattern = `${collection}/:id`;
-    const req = makeReq({ baseUrl: '', route: { path: pattern } as never, path: `${collection}${segment()}` });
+    const req = makeReq({ baseUrl: UNMOUNTED, route: { path: pattern } as never, path: `${collection}${segment()}` });
 
     expect(routeTemplateFor(req)).toBe(pattern);
   });
@@ -76,14 +78,14 @@ describe('nameSpansByRoute', () => {
     getActiveSpan.mockReturnValue(span);
     const mount = segment();
     const route = segment();
-    const req = makeReq({ method: HttpMethods.post, baseUrl: mount, route: { path: route } as never });
+    const req = makeReq({ method: HTTP_METHODS.post, baseUrl: mount, route: { path: route } as never });
     const res = makeRes();
 
     nameSpansByRoute(req, res, vi.fn() as NextFunction);
     expect(span.updateName).not.toHaveBeenCalled();
 
     res.finish();
-    expect(span.updateName).toHaveBeenCalledWith(`${HttpMethods.post} ${mount}${route}`);
+    expect(span.updateName).toHaveBeenCalledWith(`${HTTP_METHODS.post} ${mount}${route}`);
     expect(span.setAttribute).toHaveBeenCalledWith(HTTP_ROUTE_ATTRIBUTE, `${mount}${route}`);
   });
 

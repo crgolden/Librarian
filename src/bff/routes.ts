@@ -12,25 +12,27 @@ import {
 } from 'openid-client';
 import type { AppLogger } from '../telemetry/logging';
 import {
-  BffPaths,
-  BffRoutes,
-  ClaimTypes,
+  BFF_PATHS,
+  BFF_ROUTES,
+  CLAIM_TYPES,
   CSRF_HEADER,
   MISSING_CSRF_ERROR,
-  IdentityRoutes,
+  IDENTITY_ROUTES,
   OIDC_SCOPES,
   RETURN_TO_PARAMETER,
   SID_QUERY_PARAMETER,
 } from '../shared/bff-contract';
 import { LOCAL_HOST } from '../shared/local-host';
+import { MILLISECONDS_PER_SECOND } from '../shared/time-units';
+import { FORWARDED_HEADERS } from './http-headers';
+import { SESSION_DESTROY_FAILED, SESSION_SAVE_FAILED, sessionError } from './session-errors';
 
 export interface BffRouterDependencies {
   getOidcConfig: () => Promise<Configuration>;
   logger: AppLogger;
 }
 
-
-export const BffErrors = {
+export const BFF_ERRORS = {
   loginFailed: 'Login initiation failed',
   invalidSessionState: 'Invalid or expired session state',
   missingSub: 'Missing sub claim in ID token',
@@ -40,9 +42,24 @@ export const BffErrors = {
   invalidSessionIdentifier: 'Invalid session identifier',
 } as const;
 
+export const BFF_LOG_MESSAGES = {
+  loginFailed: '[BFF /login]',
+  callbackFailed: '[BFF /callback]',
+  logoutFailed: '[BFF /logout]',
+  avatarFailed: 'Avatar redirect failed',
+} as const;
+
 export const ID_TOKEN_HINT_PARAMETER = 'id_token_hint';
 
-const ACCESS_TOKEN_CLAIM_ALLOWLIST = [ClaimTypes.admin] as const;
+const CODE_CHALLENGE_METHOD = 'S256';
+
+const TOKEN_SEGMENT_ENCODING = 'base64url';
+
+const TOKEN_TEXT_ENCODING = 'utf8';
+
+const SUBJECT_ROUTE_SEGMENT = ':sub';
+
+const ACCESS_TOKEN_CLAIM_ALLOWLIST = [CLAIM_TYPES.admin] as const;
 
 function accessTokenClaims(accessToken: string | undefined): Record<string, unknown> {
   const payload = accessToken?.split('.')[1];
@@ -51,7 +68,7 @@ function accessTokenClaims(accessToken: string | undefined): Record<string, unkn
   }
 
   try {
-    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
+    const decoded = JSON.parse(Buffer.from(payload, TOKEN_SEGMENT_ENCODING).toString(TOKEN_TEXT_ENCODING)) as Record<string, unknown>;
     const picked: Record<string, unknown> = {};
     for (const claim of ACCESS_TOKEN_CLAIM_ALLOWLIST) {
       if (decoded[claim] !== undefined) {
@@ -85,25 +102,18 @@ function safeReturnTo(value: unknown): string {
 
 function getOrigin(req: Request): string {
   const proto =
-    (req.headers['x-forwarded-proto'] as string | undefined) ?? req.protocol;
+    (req.headers[FORWARDED_HEADERS.proto] as string | undefined) ?? req.protocol;
   const host =
-    (req.headers['x-forwarded-host'] as string | undefined) ??
+    (req.headers[FORWARDED_HEADERS.host] as string | undefined) ??
     (req.headers.host) ??
     LOCAL_HOST;
   return `${proto}://${host}`;
 }
 
-function sessionError(err: unknown, message: string): Error {
-  if (err instanceof Error) {
-    return err;
-  }
-  return new Error(message, { cause: err });
-}
-
 function saveSession(req: Request): Promise<void> {
   return new Promise((resolve, reject) =>
     req.session.save((err) =>
-      err ? reject(sessionError(err, 'Session save failed')) : resolve(),
+      err ? reject(sessionError(err, SESSION_SAVE_FAILED)) : resolve(),
     ),
   );
 }
@@ -111,19 +121,19 @@ function saveSession(req: Request): Promise<void> {
 function destroySession(req: Request): Promise<void> {
   return new Promise((resolve, reject) =>
     req.session.destroy((err) =>
-      err ? reject(sessionError(err, 'Session destroy failed')) : resolve(),
+      err ? reject(sessionError(err, SESSION_DESTROY_FAILED)) : resolve(),
     ),
   );
 }
 
 function providerSessionId(req: Request): string | null {
-  return req.session.claims?.find((claim) => claim.type === ClaimTypes.sid)?.value ?? null;
+  return req.session.claims?.find((claim) => claim.type === CLAIM_TYPES.sid)?.value ?? null;
 }
 
 function buildLogoutUrl(providerSid: string | null): string {
   return providerSid === null
-    ? BffPaths.logout
-    : `${BffPaths.logout}?${SID_QUERY_PARAMETER}=${encodeURIComponent(providerSid)}`;
+    ? BFF_PATHS.logout
+    : `${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${encodeURIComponent(providerSid)}`;
 }
 
 export function requireCsrf(
@@ -141,7 +151,7 @@ export function requireCsrf(
 export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies): Router {
   const router = Router();
 
-  router.get(BffRoutes.login, async (req: Request, res: Response) => {
+  router.get(BFF_ROUTES.login, async (req: Request, res: Response) => {
     try {
       const config = await getOidcConfig();
       const codeVerifier = randomPKCECodeVerifier();
@@ -154,27 +164,27 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
       await saveSession(req);
 
       const redirectUrl = buildAuthorizationUrl(config, {
-        redirect_uri: `${getOrigin(req)}${BffPaths.callback}`,
+        redirect_uri: `${getOrigin(req)}${BFF_PATHS.callback}`,
         scope: OIDC_SCOPES,
         code_challenge: codeChallenge,
-        code_challenge_method: 'S256',
+        code_challenge_method: CODE_CHALLENGE_METHOD,
         state,
       });
 
       res.redirect(redirectUrl.href);
     } catch (err) {
-      logger.error({ err }, '[BFF /login]');
-      res.status(HttpStatusCode.InternalServerError).json({ error: BffErrors.loginFailed });
+      logger.error({ err }, BFF_LOG_MESSAGES.loginFailed);
+      res.status(HttpStatusCode.InternalServerError).json({ error: BFF_ERRORS.loginFailed });
     }
   });
 
-  router.get(BffRoutes.callback, async (req: Request, res: Response) => {
+  router.get(BFF_ROUTES.callback, async (req: Request, res: Response) => {
     try {
       const config = await getOidcConfig();
       const { pkceCodeVerifier, oauthState } = req.session;
 
       if (!pkceCodeVerifier || !oauthState) {
-        res.status(HttpStatusCode.BadRequest).json({ error: BffErrors.invalidSessionState });
+        res.status(HttpStatusCode.BadRequest).json({ error: BFF_ERRORS.invalidSessionState });
         return;
       }
 
@@ -194,7 +204,7 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
           : null;
 
       if (!sub) {
-        res.status(HttpStatusCode.InternalServerError).json({ error: BffErrors.missingSub });
+        res.status(HttpStatusCode.InternalServerError).json({ error: BFF_ERRORS.missingSub });
         return;
       }
 
@@ -223,7 +233,7 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
       req.session.idToken = tokens.id_token;
       req.session.tokenExpiresAt =
         typeof tokens.expires_in === 'number'
-          ? Date.now() + tokens.expires_in * 1000
+          ? Date.now() + tokens.expires_in * MILLISECONDS_PER_SECOND
           : undefined;
       req.session.claims = claims;
 
@@ -236,12 +246,12 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
 
       res.redirect(returnTo);
     } catch (err) {
-      logger.error({ err }, '[BFF /callback]');
-      res.status(HttpStatusCode.InternalServerError).json({ error: BffErrors.callbackFailed });
+      logger.error({ err }, BFF_LOG_MESSAGES.callbackFailed);
+      res.status(HttpStatusCode.InternalServerError).json({ error: BFF_ERRORS.callbackFailed });
     }
   });
 
-  router.get(BffRoutes.user, requireCsrf, (req: Request, res: Response) => {
+  router.get(BFF_ROUTES.user, requireCsrf, (req: Request, res: Response) => {
     if (!req.session.claims) {
       res.json(null);
       return;
@@ -250,7 +260,7 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
     const claims = [
       ...req.session.claims,
       {
-        type: ClaimTypes.logoutUrl,
+        type: CLAIM_TYPES.logoutUrl,
         value: buildLogoutUrl(providerSessionId(req)),
       },
     ];
@@ -258,27 +268,27 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
     res.json(claims);
   });
 
-  router.get(BffRoutes.avatar(':sub'), async (req: Request, res: Response) => {
+  router.get(BFF_ROUTES.avatar(SUBJECT_ROUTE_SEGMENT), async (req: Request, res: Response) => {
     const sub = req.params['sub'];
     if (typeof sub !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(sub)) {
-      res.status(HttpStatusCode.BadRequest).json({ error: BffErrors.invalidSubject });
+      res.status(HttpStatusCode.BadRequest).json({ error: BFF_ERRORS.invalidSubject });
       return;
     }
 
     try {
       const config = await getOidcConfig();
       const issuer = config.serverMetadata().issuer.replace(/\/$/, '');
-      res.redirect(`${issuer}${IdentityRoutes.avatar(encodeURIComponent(sub))}`);
+      res.redirect(`${issuer}${IDENTITY_ROUTES.avatar(encodeURIComponent(sub))}`);
     } catch (err) {
-      logger.error({ err }, 'Avatar redirect failed');
-      res.status(HttpStatusCode.BadGateway).json({ error: BffErrors.avatarUnavailable });
+      logger.error({ err }, BFF_LOG_MESSAGES.avatarFailed);
+      res.status(HttpStatusCode.BadGateway).json({ error: BFF_ERRORS.avatarUnavailable });
     }
   });
 
-  router.get(BffRoutes.logout, async (req: Request, res: Response) => {
+  router.get(BFF_ROUTES.logout, async (req: Request, res: Response) => {
     const providerSid = providerSessionId(req);
     if (providerSid !== null && req.query[SID_QUERY_PARAMETER] !== providerSid) {
-      res.status(HttpStatusCode.BadRequest).json({ error: BffErrors.invalidSessionIdentifier });
+      res.status(HttpStatusCode.BadRequest).json({ error: BFF_ERRORS.invalidSessionIdentifier });
       return;
     }
 
@@ -300,7 +310,7 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
       const endSessionUrl = buildEndSessionUrl(config, params);
       res.redirect(endSessionUrl.href);
     } catch (err) {
-      logger.error({ err }, '[BFF /logout]');
+      logger.error({ err }, BFF_LOG_MESSAGES.logoutFailed);
       res.redirect('/');
     }
   });

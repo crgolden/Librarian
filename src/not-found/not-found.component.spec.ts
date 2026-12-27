@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Meta } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NotFoundComponent } from './not-found.component';
-import { MetaNames, RobotsDirectives } from '../shared/seo-contract';
+import { META_NAMES, ROBOTS_DIRECTIVES } from '../shared/seo-contract';
 
 describe('NotFoundComponent', () => {
   it('sets the response status to 404 when RESPONSE_INIT is provided', () => {
@@ -42,8 +42,8 @@ describe('NotFoundComponent', () => {
     fixture.detectChanges();
 
     const meta = TestBed.inject(Meta);
-    const tag = meta.getTag(`name="${MetaNames.robots}"`);
-    expect(tag?.content).toBe(RobotsDirectives.noIndex);
+    const tag = meta.getTag(`name="${META_NAMES.robots}"`);
+    expect(tag?.content).toBe(ROBOTS_DIRECTIVES.noIndex);
   });
 
   it('renders a friendly message with a link back home', () => {

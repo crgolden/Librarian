@@ -1,13 +1,13 @@
-export const WcagFocusAppearance = {
+export const WCAG_FOCUS_APPEARANCE = {
   minimumThicknessPx: 2,
 } as const;
 
-export const WcagContrastMinimums = {
+export const WCAG_CONTRAST_MINIMUMS = {
   text: 4.5,
   nonText: 3,
 } as const;
 
-export const WcagRelativeLuminance = {
+export const WCAG_RELATIVE_LUMINANCE = {
   channelMaximum: 255,
   linearThreshold: 0.03928,
   linearDivisor: 12.92,

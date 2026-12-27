@@ -8,15 +8,23 @@ import {
   LibraryGameResponse,
   LibraryPageResponse,
   PsPlusRotationSummaryResponse,
-  RefreshCadences,
+  REFRESH_CADENCES,
   RefreshScheduleResponse,
-  SortDirections,
-  TrophyProgressReasons,
+  SORT_DIRECTIONS,
+  TROPHY_PROGRESS_REASONS,
   TrophyProgressResponse,
-  TrophyProgressStates,
+  TROPHY_PROGRESS_STATES,
 } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newCount, newId, newText, newUtcInstant } from '@crgolden/modules/testing';
+
+const NO_FAILURES = 0;
+
+const NO_TITLES = 0;
+
+const SINGLE_TITLE = 1;
+
+const FIRST_OFFSET = 0;
 
 const GAME_ID = newId();
 const GAME_TITLE = newText();
@@ -28,18 +36,18 @@ const OWNER_TOTAL = newCount();
 const GAMES = [{ game_id: GAME_ID, title: GAME_TITLE }] as unknown as LibraryGameResponse[];
 
 const SCHEDULE = {
-  cadence: RefreshCadences.daily,
+  cadence: REFRESH_CADENCES.daily,
   ps_plus_watch: false,
   next_run_at: NEXT_RUN_AT,
   last_run_at: null,
-  consecutive_failures: 0,
+  consecutive_failures: NO_FAILURES,
   paused_reason: null,
 } satisfies RefreshScheduleResponse;
 
-const HARVESTING = { state: TrophyProgressStates.on, reason: null } satisfies TrophyProgressResponse;
+const HARVESTING = { state: TROPHY_PROGRESS_STATES.on, reason: null } satisfies TrophyProgressResponse;
 
 function ownerPage(total: number): LibraryPageResponse {
-  return { games: GAMES, total, trophy_progress: HARVESTING, hidden_count: 0 };
+  return { games: GAMES, total, trophy_progress: HARVESTING, hidden_count: NO_TITLES };
 }
 
 function run(curator: Partial<CuratorService>, sub: string | null): Promise<ResolvedLibrary> {
@@ -69,23 +77,23 @@ describe('libraryResolver', () => {
     );
 
     expect(result).toEqual({
-      status: ResolvedStatuses.ok,
+      status: RESOLVED_STATUSES.ok,
       games: GAMES,
       total: OWNER_TOTAL,
       genres: [GENRE],
       schedule: SCHEDULE,
       trophyProgress: HARVESTING,
-      hiddenCount: 0,
+      hiddenCount: NO_TITLES,
       psPlus: null,
     });
   });
 
   it('carries the owner page’s trophy progress and hidden count through to the component', async () => {
-    const trophyProgress = { state: TrophyProgressStates.off, reason: TrophyProgressReasons.harvestOff } satisfies TrophyProgressResponse;
+    const trophyProgress = { state: TROPHY_PROGRESS_STATES.off, reason: TROPHY_PROGRESS_REASONS.harvestOff } satisfies TrophyProgressResponse;
     const hiddenCount = newCount();
     const result = await run(
       {
-        getLibrary: () => of({ games: GAMES, total: 1, trophy_progress: trophyProgress, hidden_count: hiddenCount }),
+        getLibrary: () => of({ games: GAMES, total: SINGLE_TITLE, trophy_progress: trophyProgress, hidden_count: hiddenCount }),
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: fails(HttpStatusCode.NotFound),
       },
@@ -100,7 +108,7 @@ describe('libraryResolver', () => {
     let askedWhileUnwatched = false;
     const watched = await run(
       {
-        getLibrary: () => of(ownerPage(1)),
+        getLibrary: () => of(ownerPage(SINGLE_TITLE)),
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: () => of({ ...SCHEDULE, ps_plus_watch: true }),
         getPsPlusRotationSummary: () => of(summary),
@@ -109,7 +117,7 @@ describe('libraryResolver', () => {
     );
     const unwatched = await run(
       {
-        getLibrary: () => of(ownerPage(1)),
+        getLibrary: () => of(ownerPage(SINGLE_TITLE)),
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: () => of(SCHEDULE),
         getPsPlusRotationSummary: () => {
@@ -128,7 +136,7 @@ describe('libraryResolver', () => {
   it('treats the PS Plus summary as best-effort, keeping the schedule when the summary fails', async () => {
     const result = await run(
       {
-        getLibrary: () => of(ownerPage(1)),
+        getLibrary: () => of(ownerPage(SINGLE_TITLE)),
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: () => of({ ...SCHEDULE, ps_plus_watch: true }),
         getPsPlusRotationSummary: fails(HttpStatusCode.NotFound),
@@ -145,7 +153,7 @@ describe('libraryResolver', () => {
       {
         getUserLibrary: (sub: string) => {
           asked.push(sub);
-          return of({ games: GAMES, total: 1 });
+          return of({ games: GAMES, total: SINGLE_TITLE });
         },
         getUserLibraryGenres: () => of({ genres: [] }),
       },
@@ -153,14 +161,14 @@ describe('libraryResolver', () => {
     );
 
     expect(asked).toEqual([OTHER_SUB]);
-    expect(result).toEqual({ status: ResolvedStatuses.ok, games: GAMES, total: 1, genres: [], schedule: null, trophyProgress: null, hiddenCount: 0, psPlus: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, games: GAMES, total: SINGLE_TITLE, genres: [], schedule: null, trophyProgress: null, hiddenCount: NO_TITLES, psPlus: null });
   });
 
   it('never asks for a schedule in viewer mode, because the schedule belongs to the library’s owner', async () => {
     let asked = false;
     const result = await run(
       {
-        getUserLibrary: () => of({ games: GAMES, total: 1 }),
+        getUserLibrary: () => of({ games: GAMES, total: SINGLE_TITLE }),
         getUserLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: () => {
           asked = true;
@@ -171,20 +179,20 @@ describe('libraryResolver', () => {
     );
 
     expect(asked).toBe(false);
-    expect(result).toEqual({ status: ResolvedStatuses.ok, games: GAMES, total: 1, genres: [], schedule: null, trophyProgress: null, hiddenCount: 0, psPlus: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, games: GAMES, total: SINGLE_TITLE, genres: [], schedule: null, trophyProgress: null, hiddenCount: NO_TITLES, psPlus: null });
   });
 
   it('treats a schedule as best-effort, so a 404 for “no schedule yet” still resolves the library', async () => {
     const result = await run(
       {
-        getLibrary: () => of(ownerPage(1)),
+        getLibrary: () => of(ownerPage(SINGLE_TITLE)),
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: fails(HttpStatusCode.NotFound),
       },
       null,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, games: GAMES, total: 1, genres: [], schedule: null, trophyProgress: HARVESTING, hiddenCount: 0, psPlus: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, games: GAMES, total: SINGLE_TITLE, genres: [], schedule: null, trophyProgress: HARVESTING, hiddenCount: NO_TITLES, psPlus: null });
   });
 
   it('starts on title-ascending, first page, with no filters applied', async () => {
@@ -193,7 +201,7 @@ describe('libraryResolver', () => {
       {
         getLibrary: (query: LibraryQuery) => {
           queries.push(query);
-          return of(ownerPage(1));
+          return of(ownerPage(SINGLE_TITLE));
         },
         getLibraryGenres: () => of({ genres: [] }),
         getRefreshSchedule: fails(HttpStatusCode.NotFound),
@@ -202,21 +210,21 @@ describe('libraryResolver', () => {
     );
 
     expect(queries).toEqual([initialLibraryQuery]);
-    expect(initialLibraryQuery.offset).toBe(0);
-    expect(initialLibraryQuery.sortDir).toBe(SortDirections.asc);
+    expect(initialLibraryQuery.offset).toBe(FIRST_OFFSET);
+    expect(initialLibraryQuery.sortDir).toBe(SORT_DIRECTIONS.asc);
   });
 
   it('treats genres as best-effort, still resolving the games', async () => {
     const result = await run(
       {
-        getLibrary: () => of(ownerPage(1)),
+        getLibrary: () => of(ownerPage(SINGLE_TITLE)),
         getLibraryGenres: fails(HttpStatusCode.InternalServerError),
         getRefreshSchedule: fails(HttpStatusCode.NotFound),
       },
       null,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, games: GAMES, total: 1, genres: [], schedule: null, trophyProgress: HARVESTING, hiddenCount: 0, psPlus: null });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, games: GAMES, total: SINGLE_TITLE, genres: [], schedule: null, trophyProgress: HARVESTING, hiddenCount: NO_TITLES, psPlus: null });
   });
 
   it('distinguishes a private library from a failed load', async () => {
@@ -229,7 +237,7 @@ describe('libraryResolver', () => {
       OTHER_SUB,
     );
 
-    expect(forbidden).toEqual({ status: ResolvedStatuses.forbidden });
-    expect(failed).toEqual({ status: ResolvedStatuses.error });
+    expect(forbidden).toEqual({ status: RESOLVED_STATUSES.forbidden });
+    expect(failed).toEqual({ status: RESOLVED_STATUSES.error });
   });
 });

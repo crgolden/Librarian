@@ -6,17 +6,22 @@ import { page } from 'vitest/browser';
 import { newId } from '@crgolden/modules/testing';
 import e2eSettings from '../../e2e/e2e-settings.json';
 import { AppComponent } from '../app/app.component';
-import { AppPaths, AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_PATHS, APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import { AuthService } from '../auth/auth.service';
 import type { PublicProfileResponse } from '../curator/curator.models';
-import { BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { ProfileViewComponent } from './profile-view.component';
 import type { ResolvedProfile } from './profile.resolver';
 
+const NO_FOLLOWERS = 0;
+
+const NO_TITLES = 0;
+
+const UNMEASURED_PX = 0;
+
 const SUB_PIXEL_ROUNDING_TOLERANCE_PX = 1;
-const PROFILE_HEIGHT = e2eSettings.viewports.xl.height;
 
 function ownProfile(): ResolvedProfile {
   const profile: PublicProfileResponse = {
@@ -25,19 +30,19 @@ function ownProfile(): ResolvedProfile {
     is_public: false,
     viewer_is_owner: true,
     viewer_is_following: false,
-    follower_count: 0,
-    following_count: 0,
+    follower_count: NO_FOLLOWERS,
+    following_count: NO_FOLLOWERS,
     library_visible: true,
     collections_visible: true,
     trophies: null,
     identity: null,
     created_at: null,
-    library_count: 0,
-    collections_count: 0,
+    library_count: NO_TITLES,
+    collections_count: NO_TITLES,
     trophies_hidden_by_owner_setting: false,
     profile_links: [],
   };
-  return { status: ResolvedStatuses.ok, profile, viewerPreferences: null };
+  return { status: RESOLVED_STATUSES.ok, profile, viewerPreferences: null };
 }
 
 async function renderProfileInShell(width: number, height: number): Promise<void> {
@@ -45,16 +50,16 @@ async function renderProfileInShell(width: number, height: number): Promise<void
   await TestBed.configureTestingModule({
     imports: [AppComponent],
     providers: [
-      provideRouter([{ path: AppPaths.profile, component: ProfileViewComponent, data: { [RouteDataKeys.profile]: ownProfile() } }]),
+      provideRouter([{ path: APP_PATHS.profile, component: ProfileViewComponent, data: { [ROUTE_DATA_KEYS.profile]: ownProfile() } }]),
       provideHttpClient(withXhr()),
       provideHttpClientTesting(),
     ],
   }).compileComponents();
   await resolveTestComponentResources();
   TestBed.inject(AuthService).refresh();
-  TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.sub, value: newId() }]);
+  TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.sub, value: newId() }]);
   const fixture = TestBed.createComponent(AppComponent);
-  await TestBed.inject(Router).navigateByUrl(AppUrls.profile);
+  await TestBed.inject(Router).navigateByUrl(APP_URLS.profile);
   fixture.detectChanges();
   await fixture.whenStable();
   await document.fonts.ready;
@@ -82,14 +87,14 @@ describe('The profile page in the app shell', () => {
     await renderProfileInShell(e2eSettings.viewports.desktop.width, e2eSettings.viewports.desktop.height);
 
     const dataMeasure = tokenPx('--container-data');
-    expect(dataMeasure).toBeGreaterThan(0);
+    expect(dataMeasure).toBeGreaterThan(UNMEASURED_PX);
     expect(Math.abs(required('#profile-view').getBoundingClientRect().width - dataMeasure)).toBeLessThanOrEqual(SUB_PIXEL_ROUNDING_TOLERANCE_PX);
   });
 
   it.each(e2eSettings.layout.profileStatGridTracks)(
     'resolves the stat grid to $expectedTracks track(s) at $width px with no media query',
     async ({ width, expectedTracks }) => {
-      await renderProfileInShell(width, PROFILE_HEIGHT);
+      await renderProfileInShell(width, e2eSettings.viewports.xl.height);
 
       expect(getComputedStyle(required('#profile-stat-grid')).gridTemplateColumns.split(' ')).toHaveLength(expectedTracks);
     },

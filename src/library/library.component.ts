@@ -59,23 +59,22 @@ import {
   ProfileLibraryGameResponse,
   PsPlusRotationSummaryResponse,
   RefreshScheduleResponse,
-  JobStatuses,
-  LibraryEntrySources,
-  LibraryHiddenFilters,
+  JOB_STATUSES,
+  LIBRARY_ENTRY_SOURCES,
+  LIBRARY_HIDDEN_FILTERS,
   LibrarySortField,
-  LibrarySortFields,
-  SortDirections,
+  LIBRARY_SORT_FIELDS,
+  SORT_DIRECTIONS,
   StoreSearchResultResponse,
-  StoreUnavailableReasons,
-  TrophyMatches,
+  STORE_UNAVAILABLE_REASONS,
+  TROPHY_MATCHES,
   TrophyProgressResponse,
-  TrophyProgressStates,
+  TROPHY_PROGRESS_STATES,
 } from '../curator/curator.models';
 import { RawgAttributionComponent } from '../app/shared/attribution/rawg-attribution.component';
 import { BreadcrumbComponent, BreadcrumbItem } from '../app/shared/breadcrumb/breadcrumb.component';
 import { LIBRARY_PAGE_SIZE, ResolvedLibrary, hiddenCountOf, trophyProgressOf } from './library.resolver';
 import {
-  DEFAULT_LIBRARY_SORT,
   LIBRARY_PAGE_SIZE_CEILING,
   LIBRARY_PAGE_SIZE_KEY,
   libraryGenreFrom,
@@ -87,23 +86,25 @@ import {
   librarySortDescFrom,
   librarySortFrom,
 } from './library.query';
-import { nullIfEmpty } from '../shared/control-value';
+import { nullIfEmpty, trimmedOrNull } from '../shared/control-value';
 import { SUMMARY_TITLE_DISPLAY_CAP } from './library-summary';
 import { libraryHeaderId, libraryPlatformId, libraryRowId, librarySortArrowId, librarySortId } from './library-ids';
 import { LoadingOverlayComponent } from '../shared/loading-overlay/loading-overlay.component';
 import { PageSizeComponent } from '../shared/page-size/page-size.component';
 import { CatalogMetaDirective, CatalogTitleDirective, SpineLabelDirective } from '../shared/primitives/typography';
 import { pageSizeChoicesUpTo, readPageSize, writePageSize } from '../shared/page-size/page-size.preference';
-import { AccountAnchors, AppUrls, RouteDataKeys, RouteParams } from '../app/app-paths';
+import { ACCOUNT_ANCHORS, APP_URLS, ROUTE_DATA_KEYS, ROUTE_PARAMS } from '../app/app-paths';
 import {
   ALL_GENRES_LABEL,
   EMPTY_OWN_LIBRARY_MESSAGE,
   EMPTY_VIEWED_LIBRARY_MESSAGE,
   LIBRARY_FORBIDDEN_MESSAGE,
   LIBRARY_LOAD_ERROR,
+  MANUAL_SEARCH_ERROR,
   PS_PLUS_NOT_WALKED_MESSAGE,
   REFRESH_JOB_LOST_ERROR,
   REFRESH_START_ERROR,
+  STORE_CHECK_ERROR,
   STORE_MATCH_CATALOG_EMPTY_LEAD,
   TROPHY_PENDING_TITLE,
   TROPHY_PROGRESS_TITLES,
@@ -111,23 +112,34 @@ import {
   USER_LIBRARY_LOAD_ERROR,
   VIEWER_TROPHY_TITLE,
 } from './library.messages';
-import { PageTitles } from '../shared/page-title';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { ProviderNames } from '../shared/provider-names';
-import { environment } from '../environments/environment';
+import { PAGE_TITLES } from '../shared/page-title';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { PROVIDER_NAMES } from '../shared/provider-names';
+import { ENVIRONMENT } from '../environments/environment';
 import { statusCodeOf } from '../shared/http-status';
+import { KEEP_OTHER_QUERY_PARAMS } from '../shared/query-params-handling';
 
 export { LIBRARY_PAGE_SIZE_CEILING, LIBRARY_PAGE_SIZE_KEY } from './library.query';
 
-const TERMINAL_STATUSES = new Set<string>([JobStatuses.succeeded, JobStatuses.failed, JobStatuses.cancelled]);
-const PAUSED_STATUSES = new Set<string>([JobStatuses.rateLimited]);
+const STORE_MATCH_DIALOG_REFERENCE = 'storeMatchDialog';
+
+const SOURCE_FIELD = 'source';
+
+const TROPHY_MATCH_FIELD = 'trophy_match';
+
+const SECONDS_PER_MINUTE = 60;
+
+const MINUTES_PER_HOUR = 60;
+
+const TERMINAL_STATUSES = new Set<string>([JOB_STATUSES.succeeded, JOB_STATUSES.failed, JOB_STATUSES.cancelled]);
+const PAUSED_STATUSES = new Set<string>([JOB_STATUSES.rateLimited]);
 const KNOWN_STATUSES = new Set<string>([
-  JobStatuses.queued,
-  JobStatuses.running,
-  JobStatuses.succeeded,
-  JobStatuses.failed,
-  JobStatuses.rateLimited,
-  JobStatuses.cancelled,
+  JOB_STATUSES.queued,
+  JOB_STATUSES.running,
+  JOB_STATUSES.succeeded,
+  JOB_STATUSES.failed,
+  JOB_STATUSES.rateLimited,
+  JOB_STATUSES.cancelled,
 ]);
 
 type LibraryGame = LibraryGameResponse | ProfileLibraryGameResponse;
@@ -143,22 +155,24 @@ interface LibraryLoadOutcome {
   total: number;
   trophyProgress: TrophyProgressResponse | null;
   hiddenCount: number;
-  failure: 'forbidden' | 'failed' | null;
+  failure: typeof RESOLVED_STATUSES.forbidden | typeof RESOLVED_STATUSES.error | null;
 }
 
 const LIBRARY_TABLE_FEATURES = tableFeatures({ rowSortingFeature, rowPaginationFeature });
 
 const LIBRARY_COLUMNS: ColumnDef<typeof LIBRARY_TABLE_FEATURES, LibraryGame>[] = [
   { id: 'cover', header: 'Cover', enableSorting: false },
-  { id: LibrarySortFields.title, accessorKey: 'title', header: 'Title' },
+  { id: LIBRARY_SORT_FIELDS.title, accessorKey: 'title', header: 'Title' },
   { id: 'platforms', accessorKey: 'platforms', header: 'Platforms', enableSorting: false },
-  { id: LibrarySortFields.genre, accessorKey: 'genre', header: 'Genre', sortDescFirst: false },
-  { id: LibrarySortFields.rawgRating, accessorKey: 'rawg_rating', header: 'RAWG' },
-  { id: LibrarySortFields.opencriticRating, accessorKey: 'opencritic_rating', header: ProviderNames.openCritic },
-  { id: LibrarySortFields.psnRating, accessorKey: 'psn_rating', header: 'PS Store' },
-  { id: LibrarySortFields.percentCompleted, accessorKey: 'percent_completed', header: '% Completed' },
+  { id: LIBRARY_SORT_FIELDS.genre, accessorKey: 'genre', header: 'Genre', sortDescFirst: false },
+  { id: LIBRARY_SORT_FIELDS.rawgRating, accessorKey: 'rawg_rating', header: 'RAWG' },
+  { id: LIBRARY_SORT_FIELDS.opencriticRating, accessorKey: 'opencritic_rating', header: PROVIDER_NAMES.openCritic },
+  { id: LIBRARY_SORT_FIELDS.psnRating, accessorKey: 'psn_rating', header: 'PS Store' },
+  { id: LIBRARY_SORT_FIELDS.percentCompleted, accessorKey: 'percent_completed', header: '% Completed' },
   { id: 'catalog_link', header: 'Catalog', enableSorting: false },
 ];
+
+const TEMPLATE_URL = './library.component.html';
 
 @Component({
   selector: 'app-library',
@@ -180,24 +194,24 @@ const LIBRARY_COLUMNS: ColumnDef<typeof LIBRARY_TABLE_FEATURES, LibraryGame>[] =
     CatalogTitleDirective,
     SpineLabelDirective,
   ],
-  templateUrl: './library.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryComponent implements OnInit, OnDestroy {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly libraryRowId = libraryRowId;
   protected readonly libraryPlatformId = libraryPlatformId;
   protected readonly libraryHeaderId = libraryHeaderId;
   protected readonly librarySortId = librarySortId;
   protected readonly librarySortArrowId = librarySortArrowId;
-  protected readonly accountAnchors = AccountAnchors;
+  protected readonly accountAnchors = ACCOUNT_ANCHORS;
   protected readonly forbiddenMessage = LIBRARY_FORBIDDEN_MESSAGE;
   protected readonly emptyOwnLibraryMessage = EMPTY_OWN_LIBRARY_MESSAGE;
   protected readonly emptyViewedLibraryMessage = EMPTY_VIEWED_LIBRARY_MESSAGE;
   protected readonly allGenresLabel = ALL_GENRES_LABEL;
   protected readonly psPlusNotWalkedMessage = PS_PLUS_NOT_WALKED_MESSAGE;
   protected readonly storeMatchCatalogEmptyLead = STORE_MATCH_CATALOG_EMPTY_LEAD;
-  protected readonly jobStatuses = JobStatuses;
+  protected readonly jobStatuses = JOB_STATUSES;
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -210,7 +224,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
   private searchCommitSubscription: Subscription | null = null;
   private readonly libraryRequests = new Subject<LibraryRequest>();
   private libraryRequestSubscription: Subscription | null = null;
-  @ViewChild('storeMatchDialog') private readonly storeMatchDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild(STORE_MATCH_DIALOG_REFERENCE) private readonly storeMatchDialog?: ElementRef<HTMLDialogElement>;
 
   protected readonly viewerMode = signal(false);
   protected readonly viewerForbidden = signal(false);
@@ -220,7 +234,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
   protected readonly schedule = signal<RefreshScheduleResponse | null>(null);
   protected readonly psPlus = signal<PsPlusRotationSummaryResponse | null>(null);
   protected readonly trophyProgress = signal<TrophyProgressResponse | null>(null);
-  protected readonly trophyLinkNeeded = computed(() => !this.viewerMode() && this.trophyProgress()?.state === TrophyProgressStates.off);
+  protected readonly trophyLinkNeeded = computed(() => !this.viewerMode() && this.trophyProgress()?.state === TROPHY_PROGRESS_STATES.off);
   protected readonly hiddenCount = signal(0);
   protected readonly showingHidden = signal(false);
   protected readonly hidePending = signal<string | null>(null);
@@ -246,7 +260,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
   protected readonly genreOptions = signal<string[]>([]);
 
   protected readonly addingManual = signal(false);
-  protected readonly manualSearch = signal('');
+  protected readonly manualSearch = signal<string | null>(null);
   protected readonly manualResults = signal<GameSummaryResponse[]>([]);
   protected readonly manualSearching = signal(false);
   protected readonly manualPending = signal<string | null>(null);
@@ -290,8 +304,8 @@ export class LibraryComponent implements OnInit, OnDestroy {
       const next = typeof updater === 'function' ? updater(this.sorting()) : updater;
       const first = next[0];
       this.writeListStateToUrl({
-        sort: !first || first.id === DEFAULT_LIBRARY_SORT ? null : first.id,
-        sortDir: first?.desc ? SortDirections.desc : null,
+        sort: !first || first.id === LIBRARY_SORT_FIELDS.title ? null : first.id,
+        sortDir: first?.desc ? SORT_DIRECTIONS.desc : null,
       });
     },
     onPaginationChange: (updater) => {
@@ -314,9 +328,9 @@ export class LibraryComponent implements OnInit, OnDestroy {
   protected readonly mobileSortValue = computed(() => {
     const current = this.sorting()[0];
     if (!current) {
-      return `${LibrarySortFields.title}:${SortDirections.asc}`;
+      return `${LIBRARY_SORT_FIELDS.title}:${SORT_DIRECTIONS.asc}`;
     }
-    const direction = current.desc ? SortDirections.desc : SortDirections.asc;
+    const direction = current.desc ? SORT_DIRECTIONS.desc : SORT_DIRECTIONS.asc;
     return `${current.id}:${direction}`;
   });
 
@@ -332,7 +346,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
     this.searchCommitSubscription = this.searchCommit
       .pipe(
         switchMap((value) =>
-          timer(environment.librarySearchDebounceMs).pipe(
+          timer(ENVIRONMENT.librarySearchDebounceMs).pipe(
             takeUntil(navigationsLeavingThisPage),
             map(() => value),
           ),
@@ -343,24 +357,24 @@ export class LibraryComponent implements OnInit, OnDestroy {
         void this.router.navigate([], {
           relativeTo: this.route,
           queryParams: { q: value || null, page: null },
-          queryParamsHandling: 'merge',
+          queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
           replaceUrl: true,
         });
       });
 
-    const sub = this.route.snapshot.paramMap.get(RouteParams.sub);
+    const sub = this.route.snapshot.paramMap.get(ROUTE_PARAMS.sub);
     if (sub !== null) {
       this.viewerMode.set(true);
       this.sub.set(sub);
-      this.breadcrumbItems.set([{ label: PageTitles.profile, link: [AppUrls.users, sub] }, { label: PageTitles.library }]);
+      this.breadcrumbItems.set([{ label: PAGE_TITLES.profile, link: [APP_URLS.users, sub] }, { label: PAGE_TITLES.library }]);
     }
 
-    const resolved = this.route.snapshot.data[RouteDataKeys.library] as ResolvedLibrary;
-    if (resolved.status === ResolvedStatuses.forbidden) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.library] as ResolvedLibrary;
+    if (resolved.status === RESOLVED_STATUSES.forbidden) {
       this.viewerForbidden.set(true);
       return;
     }
-    if (resolved.status === ResolvedStatuses.error) {
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.gamesError.set(
         sub !== null ? USER_LIBRARY_LOAD_ERROR : LIBRARY_LOAD_ERROR,
       );
@@ -392,7 +406,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: resetPage ? { ...queryParams, page: null } : queryParams,
-      queryParamsHandling: 'merge',
+      queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
     });
   }
 
@@ -426,7 +440,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { pageSize: preferred },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: KEEP_OTHER_QUERY_PARAMS,
       replaceUrl: true,
     });
   }
@@ -447,16 +461,16 @@ export class LibraryComponent implements OnInit, OnDestroy {
     return {
       q: this.committedSearch() ?? undefined,
       genre: this.genreFilter() ?? undefined,
-      sort: (sorting[0]?.id as LibrarySortField | undefined) ?? LibrarySortFields.title,
-      sortDir: sorting[0]?.desc ? SortDirections.desc : SortDirections.asc,
+      sort: (sorting[0]?.id as LibrarySortField | undefined) ?? LIBRARY_SORT_FIELDS.title,
+      sortDir: sorting[0]?.desc ? SORT_DIRECTIONS.desc : SORT_DIRECTIONS.asc,
       limit: pagination.pageSize,
       offset: pagination.pageIndex * pagination.pageSize,
-      hidden: !this.viewerMode() && this.showingHidden() ? LibraryHiddenFilters.only : undefined,
+      hidden: !this.viewerMode() && this.showingHidden() ? LIBRARY_HIDDEN_FILTERS.only : undefined,
     };
   }
 
   protected hiddenViewParams(): Params {
-    return { hidden: this.showingHidden() ? null : LibraryHiddenFilters.only, page: null };
+    return { hidden: this.showingHidden() ? null : LIBRARY_HIDDEN_FILTERS.only, page: null };
   }
 
   protected hideGame(game: LibraryGame): void {
@@ -504,12 +518,12 @@ export class LibraryComponent implements OnInit, OnDestroy {
   }
 
   protected isManual(game: LibraryGame): boolean {
-    return 'source' in game && game.source === LibraryEntrySources.manual;
+    return SOURCE_FIELD in game && game.source === LIBRARY_ENTRY_SOURCES.manual;
   }
 
   protected toggleAddManual(): void {
     this.addingManual.update((open) => !open);
-    this.manualSearch.set('');
+    this.manualSearch.set(null);
     this.manualResults.set([]);
     this.manualError.set(null);
     this.manualAdded.set(null);
@@ -519,8 +533,8 @@ export class LibraryComponent implements OnInit, OnDestroy {
   }
 
   protected searchCatalog(): void {
-    const term = this.manualSearch().trim();
-    if (!term) {
+    const term = trimmedOrNull(this.manualSearch());
+    if (term === null) {
       this.manualResults.set([]);
       return;
     }
@@ -532,8 +546,8 @@ export class LibraryComponent implements OnInit, OnDestroy {
   }
 
   protected checkTheStoreForCurrentSearch(): void {
-    const term = this.manualSearch().trim();
-    if (!term) {
+    const term = trimmedOrNull(this.manualSearch());
+    if (term === null) {
       return;
     }
     this.manualSearching.set(true);
@@ -544,15 +558,15 @@ export class LibraryComponent implements OnInit, OnDestroy {
   private askForCandidates(term: string, includeStore: boolean): void {
     this.storeUnlinked.set(false);
     this.allCatalogMatchesOwned.set(false);
-    this.curator.manualAddCandidates(term, includeStore, environment.libraryManualSearchLimit).subscribe({
+    this.curator.manualAddCandidates(term, includeStore, ENVIRONMENT.libraryManualSearchLimit).subscribe({
       next: (answer) => {
         this.manualSearching.set(false);
         this.manualResults.set(answer.catalog);
         this.allCatalogMatchesOwned.set(answer.catalog.length === 0 && answer.already_owned > 0);
-        this.storeUnlinked.set(answer.store_unavailable === StoreUnavailableReasons.noPsnLink);
+        this.storeUnlinked.set(answer.store_unavailable === STORE_UNAVAILABLE_REASONS.noPsnLink);
 
-        if (answer.store_unavailable === StoreUnavailableReasons.psnAuthFailed) {
-          this.manualError.set('The PlayStation Store could not be checked — re-link your account.');
+        if (answer.store_unavailable === STORE_UNAVAILABLE_REASONS.psnAuthFailed) {
+          this.manualError.set(STORE_CHECK_ERROR);
           return;
         }
         if (!answer.store_consulted) {
@@ -570,7 +584,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
       error: () => {
         this.manualSearching.set(false);
         this.manualResults.set([]);
-        this.manualError.set('Unable to search for that game.');
+        this.manualError.set(MANUAL_SEARCH_ERROR);
       },
     });
   }
@@ -647,7 +661,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
   private manualAddSucceeded(title: string | null): void {
     this.manualPending.set(null);
     this.addingManual.set(false);
-    this.manualSearch.set('');
+    this.manualSearch.set(null);
     this.manualResults.set([]);
     this.allCatalogMatchesOwned.set(false);
     this.manualAdded.set(title);
@@ -698,7 +712,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
           total: 0,
           trophyProgress: null,
           hiddenCount: 0,
-          failure: request.viewerMode && statusCodeOf(err) === HttpStatusCode.Forbidden ? 'forbidden' : 'failed',
+          failure: request.viewerMode && statusCodeOf(err) === HttpStatusCode.Forbidden ? RESOLVED_STATUSES.forbidden : RESOLVED_STATUSES.error,
         }),
       ),
     );
@@ -706,11 +720,11 @@ export class LibraryComponent implements OnInit, OnDestroy {
 
   private applyLibraryOutcome(outcome: LibraryLoadOutcome): void {
     this.gamesLoading.set(false);
-    if (outcome.failure === 'forbidden') {
+    if (outcome.failure === RESOLVED_STATUSES.forbidden) {
       this.viewerForbidden.set(true);
       return;
     }
-    if (outcome.failure === 'failed') {
+    if (outcome.failure === RESOLVED_STATUSES.error) {
       this.gamesError.set(
         this.viewerMode() ? USER_LIBRARY_LOAD_ERROR : LIBRARY_LOAD_ERROR,
       );
@@ -735,7 +749,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
 
   protected onMobileSortChange(value: string): void {
     const [id, dir] = value.split(':');
-    this.writeListStateToUrl({ sort: id === DEFAULT_LIBRARY_SORT ? null : id, sortDir: dir === SortDirections.desc ? SortDirections.desc : null });
+    this.writeListStateToUrl({ sort: id === LIBRARY_SORT_FIELDS.title ? null : id, sortDir: dir === SORT_DIRECTIONS.desc ? SORT_DIRECTIONS.desc : null });
   }
 
   protected percentCompletedDisplay(percentCompleted: number | null): string {
@@ -747,17 +761,17 @@ export class LibraryComponent implements OnInit, OnDestroy {
       return VIEWER_TROPHY_TITLE;
     }
     const progress = this.trophyProgress();
-    if (progress === null || progress.state === TrophyProgressStates.on) {
+    if (progress === null || progress.state === TROPHY_PROGRESS_STATES.on) {
       return undefined;
     }
-    if (progress.state === TrophyProgressStates.pending) {
+    if (progress.state === TROPHY_PROGRESS_STATES.pending) {
       return TROPHY_PENDING_TITLE;
     }
     return progress.reason === null ? undefined : TROPHY_PROGRESS_TITLES[progress.reason];
   }
 
   protected percentCompletedCellTitle(game: LibraryGame): string | undefined {
-    if (!this.viewerMode() && 'trophy_match' in game && game.trophy_match === TrophyMatches.unmatched) {
+    if (!this.viewerMode() && TROPHY_MATCH_FIELD in game && game.trophy_match === TROPHY_MATCHES.unmatched) {
       return TROPHY_UNMATCHED_TITLE;
     }
     return this.percentCompletedTitle();
@@ -773,10 +787,10 @@ export class LibraryComponent implements OnInit, OnDestroy {
 
   protected headerSortParams(header: Header<typeof LIBRARY_TABLE_FEATURES, LibraryGame, unknown>): Params {
     const id = header.column.id;
-    const descending = header.column.getIsSorted() === 'asc';
+    const descending = header.column.getIsSorted() === SORT_DIRECTIONS.asc;
     return {
-      sort: id === DEFAULT_LIBRARY_SORT ? null : id,
-      sortDir: descending ? SortDirections.desc : null,
+      sort: id === LIBRARY_SORT_FIELDS.title ? null : id,
+      sortDir: descending ? SORT_DIRECTIONS.desc : null,
       page: null,
     };
   }
@@ -810,10 +824,10 @@ export class LibraryComponent implements OnInit, OnDestroy {
     }
 
     this.pollSubscription?.unsubscribe();
-    this.pollSubscription = interval(environment.libraryPollIntervalMs)
+    this.pollSubscription = interval(ENVIRONMENT.libraryPollIntervalMs)
       .pipe(
         switchMap(() => this.curator.getLibraryRefreshStatus(runId)),
-        retry({ count: environment.libraryPollErrorRetryCount, delay: environment.libraryPollErrorRetryDelayMs, resetOnSuccess: true }),
+        retry({ count: ENVIRONMENT.libraryPollErrorRetryCount, delay: ENVIRONMENT.libraryPollErrorRetryDelayMs, resetOnSuccess: true }),
         takeWhile((response) => !this.pollingComplete(response.status), true),
       )
       .subscribe({
@@ -825,7 +839,7 @@ export class LibraryComponent implements OnInit, OnDestroy {
           if (this.pollingComplete(response.status)) {
             this.refreshing.set(false);
           }
-          if (response.status === JobStatuses.succeeded) {
+          if (response.status === JOB_STATUSES.succeeded) {
             if (libraryPageFrom(this.routeParams()) === 1) {
               this.reload();
             } else {
@@ -847,8 +861,8 @@ export class LibraryComponent implements OnInit, OnDestroy {
       return null;
     }
 
-    const minutes = Math.round(seconds / 60);
-    return minutes >= 60 ? ` in about ${Math.round(minutes / 60)} hour(s)` : ` in about ${minutes} minute(s)`;
+    const minutes = Math.round(seconds / SECONDS_PER_MINUTE);
+    return minutes >= MINUTES_PER_HOUR ? ` in about ${Math.round(minutes / MINUTES_PER_HOUR)} hour(s)` : ` in about ${minutes} minute(s)`;
   }
 
   private pollingComplete(status: string): boolean {

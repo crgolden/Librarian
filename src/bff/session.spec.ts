@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Express } from 'express';
 import type { MockedFunction } from 'vitest';
 
@@ -36,12 +36,15 @@ import {
   REDIS_CONNECTION_ERROR_LOG,
   REDIS_DROP_RECONNECTED_LOG,
   ReconnectingRedisStore,
-  RedisClientEvents,
+  REDIS_CLIENT_EVENTS,
   SESSION_COOKIE_NAME,
   SESSION_COOKIE_SAME_SITE,
   applySession,
 } from './session';
-import { BffSettingKeys, InvalidSettingError, MEMORY_SESSION_STORE } from './settings';
+import { BFF_SETTING_KEYS, InvalidSettingError, MEMORY_SESSION_STORE } from './settings';
+import { newCount, newMilliseconds, newPort, newPositiveBelow } from '@crgolden/modules/testing';
+
+const SINGLE_ERROR = 1;
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -55,20 +58,12 @@ function apply(isProduction = false): { app: { use: ReturnType<typeof vi.fn> }; 
   return { app, ready };
 }
 
-function newRedisPort(): number {
-  return randomInt(1024, 65536);
-}
-
-function newSocketTimeoutMs(): number {
-  return randomInt(1, 65536);
-}
-
 const REDIS_TUNABLE_KEYS = [
-  BffSettingKeys.RedisSocketTimeoutMs,
-  BffSettingKeys.RedisPingIntervalMs,
-  BffSettingKeys.RedisReconnectStepMs,
-  BffSettingKeys.RedisReconnectMaxDelayMs,
-  BffSettingKeys.RedisReconnectJitterMs,
+  BFF_SETTING_KEYS.RedisSocketTimeoutMs,
+  BFF_SETTING_KEYS.RedisPingIntervalMs,
+  BFF_SETTING_KEYS.RedisReconnectStepMs,
+  BFF_SETTING_KEYS.RedisReconnectMaxDelayMs,
+  BFF_SETTING_KEYS.RedisReconnectJitterMs,
 ] as const;
 
 type RedisTunables = Record<(typeof REDIS_TUNABLE_KEYS)[number], number>;
@@ -88,7 +83,7 @@ function emitRedisEvent(event: string, payload?: unknown): void {
 }
 
 function newSocketTimeout(): Error {
-  return new SocketTimeoutError(newSocketTimeoutMs());
+  return new SocketTimeoutError(newMilliseconds());
 }
 
 function storeGet(): MockedFunction<RedisStore['get']> {
@@ -99,22 +94,18 @@ function storeTouch(): MockedFunction<RedisStore['touch']> {
   return vi.mocked(RedisStore.prototype.touch);
 }
 
-function newTunableMs(): number {
-  return randomInt(1, 100_000);
-}
-
 function useRedis(host: string, port: number): RedisTunables {
-  const socketTimeout = newTunableMs() + 1;
+  const socketTimeout = newMilliseconds() + 1;
   const tunables: RedisTunables = {
-    [BffSettingKeys.RedisSocketTimeoutMs]: socketTimeout,
-    [BffSettingKeys.RedisPingIntervalMs]: randomInt(1, socketTimeout),
-    [BffSettingKeys.RedisReconnectStepMs]: newTunableMs(),
-    [BffSettingKeys.RedisReconnectMaxDelayMs]: newTunableMs(),
-    [BffSettingKeys.RedisReconnectJitterMs]: newTunableMs(),
+    [BFF_SETTING_KEYS.RedisSocketTimeoutMs]: socketTimeout,
+    [BFF_SETTING_KEYS.RedisPingIntervalMs]: newPositiveBelow(socketTimeout),
+    [BFF_SETTING_KEYS.RedisReconnectStepMs]: newMilliseconds(),
+    [BFF_SETTING_KEYS.RedisReconnectMaxDelayMs]: newMilliseconds(),
+    [BFF_SETTING_KEYS.RedisReconnectJitterMs]: newMilliseconds(),
   };
-  delete process.env[BffSettingKeys.SessionStore];
-  process.env[BffSettingKeys.RedisHost] = host;
-  process.env[BffSettingKeys.RedisPort] = String(port);
+  delete process.env[BFF_SETTING_KEYS.SessionStore];
+  process.env[BFF_SETTING_KEYS.RedisHost] = host;
+  process.env[BFF_SETTING_KEYS.RedisPort] = String(port);
   REDIS_TUNABLE_KEYS.forEach(key => {
     process.env[key] = String(tunables[key]);
   });
@@ -124,11 +115,11 @@ function useRedis(host: string, port: number): RedisTunables {
 describe('applySession', () => {
   const savedEnv: Record<string, string | undefined> = {};
   const ENV_KEYS = [
-    BffSettingKeys.RedisHost,
-    BffSettingKeys.RedisPort,
-    BffSettingKeys.RedisPassword,
-    BffSettingKeys.SessionStore,
-    BffSettingKeys.SessionSecret,
+    BFF_SETTING_KEYS.RedisHost,
+    BFF_SETTING_KEYS.RedisPort,
+    BFF_SETTING_KEYS.RedisPassword,
+    BFF_SETTING_KEYS.SessionStore,
+    BFF_SETTING_KEYS.SessionSecret,
     ...REDIS_TUNABLE_KEYS,
   ];
 
@@ -137,8 +128,8 @@ describe('applySession', () => {
       savedEnv[k] = process.env[k];
       delete process.env[k];
     });
-    process.env[BffSettingKeys.SessionStore] = MEMORY_SESSION_STORE;
-    process.env[BffSettingKeys.SessionSecret] = randomUUID();
+    process.env[BFF_SETTING_KEYS.SessionStore] = MEMORY_SESSION_STORE;
+    process.env[BFF_SETTING_KEYS.SessionSecret] = randomUUID();
     vi.clearAllMocks();
     vi.mocked(session).mockReturnValue(vi.fn() as never);
     vi.mocked(createClient).mockReturnValue({
@@ -158,31 +149,31 @@ describe('applySession', () => {
   });
 
   it('throws rather than falling back to MemoryStore when RedisHost is absent', () => {
-    delete process.env[BffSettingKeys.SessionStore];
-    process.env[BffSettingKeys.RedisPort] = String(newRedisPort());
+    delete process.env[BFF_SETTING_KEYS.SessionStore];
+    process.env[BFF_SETTING_KEYS.RedisPort] = String(newPort());
 
-    expect(() => apply()).toThrow(new InvalidSettingError(BffSettingKeys.RedisHost));
+    expect(() => apply()).toThrow(new InvalidSettingError(BFF_SETTING_KEYS.RedisHost));
     expect(vi.mocked(session).MemoryStore).not.toHaveBeenCalled();
   });
 
   it('throws rather than defaulting the port when RedisPort is absent', () => {
-    delete process.env[BffSettingKeys.SessionStore];
-    process.env[BffSettingKeys.RedisHost] = randomUUID();
+    delete process.env[BFF_SETTING_KEYS.SessionStore];
+    process.env[BFF_SETTING_KEYS.RedisHost] = randomUUID();
 
-    expect(() => apply()).toThrow(new InvalidSettingError(BffSettingKeys.RedisPort));
+    expect(() => apply()).toThrow(new InvalidSettingError(BFF_SETTING_KEYS.RedisPort));
     expect(createClient).not.toHaveBeenCalled();
   });
 
   it('throws when RedisPort is not an integer', () => {
-    delete process.env[BffSettingKeys.SessionStore];
-    process.env[BffSettingKeys.RedisHost] = randomUUID();
-    process.env[BffSettingKeys.RedisPort] = randomUUID();
+    delete process.env[BFF_SETTING_KEYS.SessionStore];
+    process.env[BFF_SETTING_KEYS.RedisHost] = randomUUID();
+    process.env[BFF_SETTING_KEYS.RedisPort] = randomUUID();
 
-    expect(() => apply()).toThrow(new InvalidSettingError(BffSettingKeys.RedisPort));
+    expect(() => apply()).toThrow(new InvalidSettingError(BFF_SETTING_KEYS.RedisPort));
   });
 
   it.each(REDIS_TUNABLE_KEYS)('throws rather than defaulting %s when it is absent', (key) => {
-    useRedis(randomUUID(), newRedisPort());
+    useRedis(randomUUID(), newPort());
     delete process.env[key];
 
     expect(() => apply()).toThrow(new InvalidSettingError(key));
@@ -190,30 +181,30 @@ describe('applySession', () => {
   });
 
   it.each(REDIS_TUNABLE_KEYS)('throws when %s is not a positive integer', (key) => {
-    useRedis(randomUUID(), newRedisPort());
-    process.env[key] = String(-newTunableMs());
+    useRedis(randomUUID(), newPort());
+    process.env[key] = String(-newMilliseconds());
 
     expect(() => apply()).toThrow(new InvalidSettingError(key));
   });
 
   it('throws when the ping interval would not keep a healthy idle socket inside the socket timeout', () => {
-    const tunables = useRedis(randomUUID(), newRedisPort());
-    process.env[BffSettingKeys.RedisPingIntervalMs] = String(tunables[BffSettingKeys.RedisSocketTimeoutMs]);
+    const tunables = useRedis(randomUUID(), newPort());
+    process.env[BFF_SETTING_KEYS.RedisPingIntervalMs] = String(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs]);
 
-    expect(() => apply()).toThrow(new InvalidSettingError(BffSettingKeys.RedisPingIntervalMs));
+    expect(() => apply()).toThrow(new InvalidSettingError(BFF_SETTING_KEYS.RedisPingIntervalMs));
     expect(createClient).not.toHaveBeenCalled();
   });
 
   it('throws rather than generating a per-process secret when SessionSecret is absent', () => {
-    delete process.env[BffSettingKeys.SessionSecret];
+    delete process.env[BFF_SETTING_KEYS.SessionSecret];
 
-    expect(() => apply()).toThrow(new InvalidSettingError(BffSettingKeys.SessionSecret));
+    expect(() => apply()).toThrow(new InvalidSettingError(BFF_SETTING_KEYS.SessionSecret));
     expect(session).not.toHaveBeenCalled();
   });
 
   it('uses MemoryStore when SessionStore selects it even if Redis is configured', async () => {
-    process.env[BffSettingKeys.RedisHost] = randomUUID();
-    process.env[BffSettingKeys.RedisPort] = String(newRedisPort());
+    process.env[BFF_SETTING_KEYS.RedisHost] = randomUUID();
+    process.env[BFF_SETTING_KEYS.RedisPort] = String(newPort());
 
     await apply().ready;
 
@@ -229,7 +220,7 @@ describe('applySession', () => {
 
   it('creates Redis client without TLS in development', async () => {
     const host = randomUUID();
-    const port = newRedisPort();
+    const port = newPort();
     const tunables = useRedis(host, port);
 
     await apply().ready;
@@ -239,10 +230,10 @@ describe('applySession', () => {
         socket: expect.objectContaining({
           host,
           port,
-          socketTimeout: tunables[BffSettingKeys.RedisSocketTimeoutMs],
+          socketTimeout: tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs],
           reconnectStrategy: expect.any(Function),
         }),
-        pingInterval: tunables[BffSettingKeys.RedisPingIntervalMs],
+        pingInterval: tunables[BFF_SETTING_KEYS.RedisPingIntervalMs],
       }),
     );
     const callArg = vi.mocked(createClient).mock.calls[0][0] as Record<string, unknown>;
@@ -252,10 +243,10 @@ describe('applySession', () => {
 
   it('creates Redis client with TLS in production', async () => {
     const host = randomUUID();
-    const port = newRedisPort();
+    const port = newPort();
     const password = randomUUID();
     const tunables = useRedis(host, port);
-    process.env[BffSettingKeys.RedisPassword] = password;
+    process.env[BFF_SETTING_KEYS.RedisPassword] = password;
 
     await apply(true).ready;
 
@@ -265,35 +256,35 @@ describe('applySession', () => {
           host,
           port,
           tls: true,
-          socketTimeout: tunables[BffSettingKeys.RedisSocketTimeoutMs],
+          socketTimeout: tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs],
           reconnectStrategy: expect.any(Function),
         }),
         password,
-        pingInterval: tunables[BffSettingKeys.RedisPingIntervalMs],
+        pingInterval: tunables[BFF_SETTING_KEYS.RedisPingIntervalMs],
       }),
     );
     expect(RedisStore).toHaveBeenCalledOnce();
   });
 
   it('the reconnect strategy backs off with a cap, so a Redis outage cannot become an unbounded reconnect storm', async () => {
-    const tunables = useRedis(randomUUID(), newRedisPort());
-    const retriesPastTheCap = tunables[BffSettingKeys.RedisReconnectMaxDelayMs];
+    const tunables = useRedis(randomUUID(), newPort());
+    const retriesPastTheCap = tunables[BFF_SETTING_KEYS.RedisReconnectMaxDelayMs];
 
     await apply().ready;
-    emitRedisEvent(RedisClientEvents.ready);
+    emitRedisEvent(REDIS_CLIENT_EVENTS.ready);
 
     const delay = reconnectStrategy()(retriesPastTheCap, new Error(randomUUID()));
-    expect(delay).toBeGreaterThanOrEqual(tunables[BffSettingKeys.RedisReconnectMaxDelayMs]);
-    expect(delay).toBeLessThan(tunables[BffSettingKeys.RedisReconnectMaxDelayMs] + tunables[BffSettingKeys.RedisReconnectJitterMs]);
+    expect(delay).toBeGreaterThanOrEqual(tunables[BFF_SETTING_KEYS.RedisReconnectMaxDelayMs]);
+    expect(delay).toBeLessThan(tunables[BFF_SETTING_KEYS.RedisReconnectMaxDelayMs] + tunables[BFF_SETTING_KEYS.RedisReconnectJitterMs]);
   });
 
   it('gives up on the first failed connection before Redis has ever been ready, so startup fails instead of hanging', async () => {
-    useRedis(randomUUID(), newRedisPort());
+    useRedis(randomUUID(), newPort());
     const connectFailure = new Error(randomUUID());
 
     await apply().ready;
 
-    expect(reconnectStrategy()(randomInt(0, 100), connectFailure)).toBe(connectFailure);
+    expect(reconnectStrategy()(newCount(), connectFailure)).toBe(connectFailure);
   });
 
   it('sets secure=false cookie flag in development', async () => {
@@ -320,7 +311,7 @@ describe('applySession', () => {
 
   it('uses the provided SessionSecret', async () => {
     const secret = randomUUID();
-    process.env[BffSettingKeys.SessionSecret] = secret;
+    process.env[BFF_SETTING_KEYS.SessionSecret] = secret;
 
     await apply().ready;
 
@@ -338,7 +329,7 @@ describe('applySession', () => {
   });
 
   it('logs a connection error when Redis emits an "error" event before it has ever been ready', async () => {
-    useRedis(randomUUID(), newRedisPort());
+    useRedis(randomUUID(), newPort());
 
     const listeners = new Map<string, (err: unknown) => void>();
     vi.mocked(createClient).mockReturnValue({
@@ -352,7 +343,7 @@ describe('applySession', () => {
     await apply().ready;
 
     const connectionError = new Error(randomUUID());
-    listeners.get(RedisClientEvents.error)?.(connectionError);
+    listeners.get(REDIS_CLIENT_EVENTS.error)?.(connectionError);
 
     expect(logger.error).toHaveBeenCalledWith({ err: connectionError }, REDIS_CONNECTION_ERROR_LOG);
   });
@@ -367,48 +358,48 @@ describe('applySession', () => {
     });
 
     it('logs a warning, never an error, when the client is ready again within one socket timeout', async () => {
-      const tunables = useRedis(randomUUID(), newRedisPort());
+      const tunables = useRedis(randomUUID(), newPort());
       const [drop, repeat] = [newSocketTimeout(), newSocketTimeout()];
       await apply().ready;
-      emitRedisEvent(RedisClientEvents.ready);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.ready);
 
-      emitRedisEvent(RedisClientEvents.error, drop);
-      emitRedisEvent(RedisClientEvents.error, repeat);
-      vi.advanceTimersByTime(tunables[BffSettingKeys.RedisSocketTimeoutMs] - 1);
-      emitRedisEvent(RedisClientEvents.ready);
-      vi.advanceTimersByTime(tunables[BffSettingKeys.RedisSocketTimeoutMs]);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.error, drop);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.error, repeat);
+      vi.advanceTimersByTime(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs] - 1);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.ready);
+      vi.advanceTimersByTime(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs]);
 
       expect(logger.warn).toHaveBeenCalledExactlyOnceWith({ err: drop, errors: [drop, repeat].length }, REDIS_DROP_RECONNECTED_LOG);
       expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('logs an error when the client is not ready again within one socket timeout', async () => {
-      const tunables = useRedis(randomUUID(), newRedisPort());
+      const tunables = useRedis(randomUUID(), newPort());
       const drop = newSocketTimeout();
       await apply().ready;
-      emitRedisEvent(RedisClientEvents.ready);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.ready);
 
-      emitRedisEvent(RedisClientEvents.error, drop);
-      vi.advanceTimersByTime(tunables[BffSettingKeys.RedisSocketTimeoutMs]);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.error, drop);
+      vi.advanceTimersByTime(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs]);
 
-      expect(logger.error).toHaveBeenCalledExactlyOnceWith({ err: drop, errors: 1 }, REDIS_CONNECTION_ERROR_LOG);
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith({ err: drop, errors: SINGLE_ERROR }, REDIS_CONNECTION_ERROR_LOG);
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
     it('logs an error again for a later drop that also never recovers', async () => {
-      const tunables = useRedis(randomUUID(), newRedisPort());
+      const tunables = useRedis(randomUUID(), newPort());
       const [first, later] = [newSocketTimeout(), newSocketTimeout()];
       await apply().ready;
-      emitRedisEvent(RedisClientEvents.ready);
-      emitRedisEvent(RedisClientEvents.error, first);
-      vi.advanceTimersByTime(tunables[BffSettingKeys.RedisSocketTimeoutMs]);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.ready);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.error, first);
+      vi.advanceTimersByTime(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs]);
 
-      emitRedisEvent(RedisClientEvents.error, later);
-      vi.advanceTimersByTime(tunables[BffSettingKeys.RedisSocketTimeoutMs]);
+      emitRedisEvent(REDIS_CLIENT_EVENTS.error, later);
+      vi.advanceTimersByTime(tunables[BFF_SETTING_KEYS.RedisSocketTimeoutMs]);
 
       expect(vi.mocked(logger.error).mock.calls).toEqual([
-        [{ err: first, errors: 1 }, REDIS_CONNECTION_ERROR_LOG],
-        [{ err: later, errors: 1 }, REDIS_CONNECTION_ERROR_LOG],
+        [{ err: first, errors: SINGLE_ERROR }, REDIS_CONNECTION_ERROR_LOG],
+        [{ err: later, errors: SINGLE_ERROR }, REDIS_CONNECTION_ERROR_LOG],
       ]);
     });
   });
@@ -467,7 +458,7 @@ describe('applySession', () => {
   });
 
   it('rejects rather than serving when Redis cannot be reached at startup', async () => {
-    useRedis(randomUUID(), newRedisPort());
+    useRedis(randomUUID(), newPort());
     const connectError = new Error(randomUUID());
 
     vi.mocked(createClient).mockReturnValue({

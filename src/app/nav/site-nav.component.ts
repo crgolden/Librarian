@@ -30,18 +30,22 @@ import {
 import { filter } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { AdminService } from '../../admin/admin.service';
-import { AppUrls } from '../app-paths';
+import { APP_URLS } from '../app-paths';
 import { loginUrlReturningTo } from '../../shared/bff-contract';
-import { NavLabels } from '../../shared/page-title';
+import { NAV_LABELS } from '../../shared/page-title';
 import { PRIMARY_NAV_LINKS } from './nav-links';
-import { NAV_RAIL_SIGNOUT_ID, SiteNavIdPrefixes } from './site-nav-ids';
+import { NAV_RAIL_SIGNOUT_ID, SITE_NAV_ID_PREFIXES } from './site-nav-ids';
 
 export const SIGN_OUT_FALLBACK_HREF = '#';
+
+const SHEET_REFERENCE = 'sheet';
+
+const TEMPLATE_URL = './site-nav.component.html';
 
 @Component({
   selector: 'app-site-nav',
   imports: [RouterLink, RouterLinkActive, NgIcon, ButtonPrimarySmallDirective, ButtonGhostSmallDirective],
-  templateUrl: './site-nav.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
     provideIcons({
@@ -67,12 +71,12 @@ export class SiteNavComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('sheet') private readonly sheet?: ElementRef<HTMLDialogElement>;
+  @ViewChild(SHEET_REFERENCE) private readonly sheet?: ElementRef<HTMLDialogElement>;
 
   protected readonly sheetOpen = signal(false);
 
-  protected readonly idPrefixes = SiteNavIdPrefixes;
-  protected readonly navLabels = NavLabels;
+  protected readonly idPrefixes = SITE_NAV_ID_PREFIXES;
+  protected readonly navLabels = NAV_LABELS;
 
   protected readonly railSignoutId = NAV_RAIL_SIGNOUT_ID;
 
@@ -99,7 +103,7 @@ export class SiteNavComponent {
   protected readonly loginHref = computed(() => {
     this.lastNavigation();
     const current = this.router.url;
-    return current && current !== AppUrls.home ? loginUrlReturningTo(current) : this.auth.loginUrl;
+    return current && current !== APP_URLS.home ? loginUrlReturningTo(current) : this.auth.loginUrl;
   });
 
   private urlWhereSheetOpened: string | null = null;

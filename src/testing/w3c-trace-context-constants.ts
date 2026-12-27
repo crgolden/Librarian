@@ -1,4 +1,4 @@
-export const W3cTraceFlagsHex = {
+export const W3C_TRACE_FLAGS_HEX = {
   sampled: '01',
   unsampled: '00',
 } as const;

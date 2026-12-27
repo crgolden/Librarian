@@ -5,12 +5,13 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import { startOnceRetryingFailures } from '@crgolden/modules/server-startup';
+import { HttpStatusCode } from '@angular/common/http';
 import express, { type Express } from 'express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { applySession } from './bff/session';
 import {
-  BffSettingKeys,
+  BFF_SETTING_KEYS,
   assertRequiredBffSettings,
   isProductionEnvironment,
   requiredIntegerSetting,
@@ -18,18 +19,29 @@ import {
 import { buildBffRouter } from './bff/routes';
 import { csrfForMutating, createCuratorProxy } from './bff/proxy';
 import { getOidcConfig } from './bff/oidc';
+import { FORWARDED_HEADERS } from './bff/http-headers';
 import { robotsHandler, createSitemapHandler } from './bff/sitemap';
 import { ROBOTS_PATH, SITEMAP_PATH } from './bff/sitemap-contract';
 import { logger, requestLogger } from './telemetry/logging';
 import { HEALTH_PATH, HEALTHY_BODY } from './shared/health';
 import { exposeTraceParentToBrowser } from './telemetry/server-timing';
 import { nameSpansByRoute } from './telemetry/span-route-name';
-import { environment } from './environments/environment';
+import { ENVIRONMENT } from './environments/environment';
 import { CURATOR_API_PREFIX } from './curator/curator-api';
 import { BFF_PREFIX } from './shared/bff-contract';
-import { ContentTypes } from './shared/content-types';
+import { CONTENT_TYPES } from './shared/content-types';
 
-const browserDistFolder = join(import.meta.dirname, '../browser');
+const BROWSER_BUILD_FOLDER = '../browser';
+
+const TRUST_PROXY_SETTING = 'trust proxy';
+
+const STATIC_FILE_MAX_AGE = '1y';
+
+const CACHE_CONTROL_HEADER = 'Cache-Control';
+
+const NEVER_STORED = 'no-store';
+
+const browserDistFolder = join(import.meta.dirname, BROWSER_BUILD_FOLDER);
 
 export const STARTUP_FAILED_LOG = '[Server] Startup failed';
 
@@ -38,15 +50,15 @@ async function createApp(): Promise<Express> {
 
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set(TRUST_PROXY_SETTING, 1);
 
   const angularApp = new AngularNodeAppEngine({
-    allowedHosts: environment.allowedHosts,
-    trustProxyHeaders: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-port', 'x-forwarded-proto', 'x-forwarded-tlsversion'],
+    allowedHosts: ENVIRONMENT.allowedHosts,
+    trustProxyHeaders: Object.values(FORWARDED_HEADERS),
   });
 
   app.get(HEALTH_PATH, (_req, res) => {
-    res.type(ContentTypes.plainText).send(HEALTHY_BODY);
+    res.type(CONTENT_TYPES.plainText).send(HEALTHY_BODY);
   });
 
   app.use(nameSpansByRoute);
@@ -70,7 +82,7 @@ async function createApp(): Promise<Express> {
 
   app.use(
     express.static(browserDistFolder, {
-      maxAge: '1y',
+      maxAge: STATIC_FILE_MAX_AGE,
       index: false,
       redirect: false,
     }),
@@ -78,7 +90,7 @@ async function createApp(): Promise<Express> {
 
   app.use((req, res, next) => {
     if (req.session?.claims) {
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader(CACHE_CONTROL_HEADER, NEVER_STORED);
     }
 
     angularApp
@@ -97,7 +109,7 @@ const startApp = startOnceRetryingFailures(createApp);
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const app = await startApp();
-  const port = requiredIntegerSetting(BffSettingKeys.Port);
+  const port = requiredIntegerSetting(BFF_SETTING_KEYS.Port);
   app.listen(port, (error) => {
     if (error) {
       throw error;
@@ -118,7 +130,7 @@ export const reqHandler = createNodeRequestHandler(
           return;
         }
         logger.error({ err: error }, STARTUP_FAILED_LOG);
-        res.statusCode = 500;
+        res.statusCode = HttpStatusCode.InternalServerError;
         res.end();
       }),
 );

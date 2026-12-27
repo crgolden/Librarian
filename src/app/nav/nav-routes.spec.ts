@@ -3,7 +3,9 @@ import { routes } from '../app.routes';
 import { authGuard } from '../auth.guard';
 import { adminGuard } from '../admin.guard';
 import { PRIMARY_NAV_LINKS } from './nav-links';
-import { NavLabels, PageTitles } from '../../shared/page-title';
+import { NAV_LABELS, PAGE_TITLES } from '../../shared/page-title';
+
+const FIRST_SEGMENT = 0;
 
 const routeFor = (path: string): Route | undefined => {
   const bare = path.replace(/^\//, '');
@@ -42,10 +44,10 @@ describe('PRIMARY_NAV_LINKS is pinned to app.routes.ts', () => {
 
   it('offers exactly four bottom tabs, so the bar plus More is a five-slot row', () => {
     expect(PRIMARY_NAV_LINKS.filter((link) => link.tab === true).map((link) => link.label)).toEqual([
-      NavLabels.home,
-      PageTitles.catalog,
-      PageTitles.library,
-      PageTitles.collections,
+      NAV_LABELS.home,
+      PAGE_TITLES.catalog,
+      PAGE_TITLES.library,
+      PAGE_TITLES.collections,
     ]);
   });
 
@@ -61,7 +63,7 @@ describe('PRIMARY_NAV_LINKS is pinned to app.routes.ts', () => {
     const reachable = (path: string): boolean =>
       path
         .split('/')
-        .map((_segment, index, segments) => segments.slice(0, index + 1).join('/'))
+        .map((_segment, index, segments) => segments.slice(FIRST_SEGMENT, index + 1).join('/'))
         .some((ancestor) => advertised.has(ancestor));
 
     const unreachable = routes

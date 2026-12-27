@@ -7,24 +7,26 @@ import { CatalogDetailComponent, GAME_LOAD_ERROR } from './catalog-detail.compon
 import { ResolvedCatalogGame } from './catalog-detail.resolver';
 import {
   CatalogPriceResponse,
-  ContentKinds,
+  CONTENT_KINDS,
   GameSummaryResponse,
   PublicCollectionSummaryResponse,
 } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
-import { RouteDataKeys, sharedCollectionUrl } from '../app/app-paths';
-import { PageTitles, pageTitle } from '../shared/page-title';
-import { MetaNames, MetaProperties, OgTypes } from '../shared/seo-contract';
+import { CURATOR_API } from '../curator/curator-api';
+import { ROUTE_DATA_KEYS, sharedCollectionUrl } from '../app/app-paths';
+import { PAGE_TITLES, pageTitle } from '../shared/page-title';
+import { META_NAMES, META_PROPERTIES, OG_TYPES } from '../shared/seo-contract';
 import { contentKindLabel } from './content-kind-labels';
 import { storeProductUrl } from './store-links';
 import { priceLine } from './catalog.component';
 import { FREE_WITH_PS_PLUS_LABEL } from './catalog.messages';
-import { LinkRelTokens } from '../testing/html-constants';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { newCount, newId, newPercent, newText, newUtcInstant, randomIntBetween } from '@crgolden/modules/testing';
+import { LINK_REL_TOKENS } from '../testing/html-constants';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { newCount, newId, newPercent, newPositiveBelow, newText, newUtcInstant } from '@crgolden/modules/testing';
+
+const UNTOUCHED_PERCENT = 0;
 
 function ok(game: GameSummaryResponse, collections: PublicCollectionSummaryResponse[] = []): ResolvedCatalogGame {
-  return { status: ResolvedStatuses.ok, game, collections };
+  return { status: RESOLVED_STATUSES.ok, game, collections };
 }
 
 function publicCollection(overrides: Partial<PublicCollectionSummaryResponse> = {}): PublicCollectionSummaryResponse {
@@ -76,7 +78,7 @@ describe('CatalogDetailComponent', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { data: { [RouteDataKeys.game]: resolved } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { [ROUTE_DATA_KEYS.game]: resolved } } } },
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -96,7 +98,7 @@ describe('CatalogDetailComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('h1')?.textContent).toContain(rated.canonical_title);
     expect(compiled.querySelector('#catalog-detail-ratings')?.textContent).toContain(`PS Store ${rated.psn_rating}`);
-    httpMock.expectNone((r) => r.url.startsWith(CuratorApi.catalogGames));
+    httpMock.expectNone((r) => r.url.startsWith(CURATOR_API.catalogGames));
   });
 
   it('renders each rating the catalog has no value for without a score', () => {
@@ -109,12 +111,12 @@ describe('CatalogDetailComponent', () => {
   });
 
   it('labels an entry that is not a game, and labels a game as nothing at all', () => {
-    const mediaApp = render(ok(game({ content_kind: ContentKinds.mediaApp })));
+    const mediaApp = render(ok(game({ content_kind: CONTENT_KINDS.mediaApp })));
     expect((mediaApp.nativeElement as HTMLElement).querySelector('#catalog-detail-kind')?.textContent).toContain(
-      contentKindLabel(ContentKinds.mediaApp),
+      contentKindLabel(CONTENT_KINDS.mediaApp),
     );
 
-    const plainGame = render(ok(game({ content_kind: ContentKinds.game })));
+    const plainGame = render(ok(game({ content_kind: CONTENT_KINDS.game })));
     expect((plainGame.nativeElement as HTMLElement).querySelector('#catalog-detail-kind')).toBeNull();
 
     const unclassified = render(ok(game({ content_kind: null })));
@@ -129,11 +131,11 @@ describe('CatalogDetailComponent', () => {
       `${percentCompleted}%`,
     );
 
-    const started = render(ok(game({ percent_completed: 0 })));
+    const started = render(ok(game({ percent_completed: UNTOUCHED_PERCENT })));
     expect(
       (started.nativeElement as HTMLElement).querySelector('#catalog-detail-progress')?.textContent,
       'zero percent is a real figure, so a truthiness check that hides it is the regression this pins',
-    ).toContain('0%');
+    ).toContain(`${UNTOUCHED_PERCENT}%`);
   });
 
   it('says nothing about trophy progress when Curator has none for this caller', () => {
@@ -147,7 +149,7 @@ describe('CatalogDetailComponent', () => {
     const withId = render(ok(game({ store_product_id: storeProductId })));
     const link = (withId.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('#catalog-detail-store-link');
     expect(link?.href).toBe(storeProductUrl(storeProductId));
-    expect(link?.rel).toContain(LinkRelTokens.noopener);
+    expect(link?.rel).toContain(LINK_REL_TOKENS.noopener);
 
     const withoutId = render(ok(game({ store_product_id: null })));
     expect((withoutId.nativeElement as HTMLElement).querySelector('#catalog-detail-store-link')).toBeNull();
@@ -162,8 +164,8 @@ describe('CatalogDetailComponent', () => {
   });
 
   it('states the price the storefront published, and says nothing when it published none', () => {
-    const baseCents = randomIntBetween(2, 100_000);
-    const discountedCents = randomIntBetween(1, baseCents);
+    const baseCents = newCount() + 1;
+    const discountedCents = newPositiveBelow(baseCents);
     const discountText = newText();
     const price: CatalogPriceResponse = {
       is_free: false,
@@ -225,19 +227,19 @@ describe('CatalogDetailComponent', () => {
   });
 
   it('names no source on a game it could not load', () => {
-    const fixture = render({ status: ResolvedStatuses.notFound });
+    const fixture = render({ status: RESOLVED_STATUSES.notFound });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#rawg-attribution')).toBeNull();
   });
 
   it('shows a not-found page for an unknown game id', () => {
-    const fixture = render({ status: ResolvedStatuses.notFound });
+    const fixture = render({ status: RESOLVED_STATUSES.notFound });
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('#page-title')?.textContent).toBe(PageTitles.gameNotFound);
+    expect((fixture.nativeElement as HTMLElement).querySelector('#page-title')?.textContent).toBe(PAGE_TITLES.gameNotFound);
   });
 
   it('shows an error message when the resolver could not load the game', () => {
-    const fixture = render({ status: ResolvedStatuses.error });
+    const fixture = render({ status: RESOLVED_STATUSES.error });
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(GAME_LOAD_ERROR);
   });
@@ -248,17 +250,17 @@ describe('CatalogDetailComponent', () => {
 
     expect(TestBed.inject(Title).getTitle()).toBe(pageTitle(named.canonical_title));
     const meta = TestBed.inject(Meta);
-    expect(meta.getTag(`name="${MetaNames.description}"`)?.content).toContain(`${named.franchise} · ${named.genre} · ${named.aaa_tier}`);
-    expect(meta.getTag(`property="${MetaProperties.ogTitle}"`)?.content).toBe(pageTitle(named.canonical_title));
-    expect(meta.getTag(`property="${MetaProperties.ogDescription}"`)?.content).toContain(named.canonical_title);
-    expect(meta.getTag(`property="${MetaProperties.ogType}"`)?.content).toBe(OgTypes.article);
+    expect(meta.getTag(`name="${META_NAMES.description}"`)?.content).toContain(`${named.franchise} · ${named.genre} · ${named.aaa_tier}`);
+    expect(meta.getTag(`property="${META_PROPERTIES.ogTitle}"`)?.content).toBe(pageTitle(named.canonical_title));
+    expect(meta.getTag(`property="${META_PROPERTIES.ogDescription}"`)?.content).toContain(named.canonical_title);
+    expect(meta.getTag(`property="${META_PROPERTIES.ogType}"`)?.content).toBe(OG_TYPES.article);
   });
 
   it('gives the not-found and error branches their own titles rather than the route default', () => {
-    render({ status: ResolvedStatuses.notFound });
-    expect(TestBed.inject(Title).getTitle()).toBe(pageTitle(PageTitles.gameNotFound));
+    render({ status: RESOLVED_STATUSES.notFound });
+    expect(TestBed.inject(Title).getTitle()).toBe(pageTitle(PAGE_TITLES.gameNotFound));
 
-    render({ status: ResolvedStatuses.error });
-    expect(TestBed.inject(Title).getTitle()).toBe(pageTitle(PageTitles.gameUnavailable));
+    render({ status: RESOLVED_STATUSES.error });
+    expect(TestBed.inject(Title).getTitle()).toBe(pageTitle(PAGE_TITLES.gameUnavailable));
   });
 });

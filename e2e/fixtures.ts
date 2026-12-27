@@ -12,13 +12,13 @@ import type {
   TrophyMatch,
   TrophySummary,
 } from './mocks/curator.js';
-import { ControlRoutes } from './mocks/control-routes';
+import { CONTROL_ROUTES } from './mocks/control-routes';
 import { e2eContract } from './mocks/e2e-identity-contract';
-import { BffPaths } from '../src/shared/bff-contract';
+import { BFF_PATHS } from '../src/shared/bff-contract';
 import { CURATOR_API_PREFIX } from '../src/curator/curator-api';
-import { CONTENT_TYPE_HEADER, HttpMethods } from '../src/bff/http-headers';
-import { ContentTypes } from '../src/shared/content-types';
-import { type CollectionVisibility, JobStatuses, type RefreshCadence } from '../src/curator/curator.models';
+import { CONTENT_TYPE_HEADER, HTTP_METHODS } from '../src/bff/http-headers';
+import { CONTENT_TYPES } from '../src/shared/content-types';
+import { type CollectionVisibility, JOB_STATUSES, type RefreshCadence } from '../src/curator/curator.models';
 import { MOCK_CURATOR_ORIGIN, MOCK_OIDC_COOKIE_URL } from './mocks/mock-endpoints';
 
 export {
@@ -32,13 +32,8 @@ export {
   newTrophySummary,
 } from './mocks/curator-records';
 
-const MOCK_BASE = MOCK_CURATOR_ORIGIN;
-const MOCK_OIDC_BASE = MOCK_OIDC_COOKIE_URL;
+export const E2E_CONTRACT = e2eContract();
 
-const E2E_CONTRACT = e2eContract();
-const E2eIdentityCookies = E2E_CONTRACT.identityCookies;
-
-export const DEFAULT_E2E_SUB = E2E_CONTRACT.defaultSub;
 export const SECOND_E2E_SUB = newId();
 
 export interface CatalogGameFixture {
@@ -111,7 +106,7 @@ export interface EnrichmentRunFixture {
   result_summary?: Record<string, unknown> | null;
 }
 
-export type EnrichmentRunTerminalStatusFixture = typeof JobStatuses.succeeded | typeof JobStatuses.failed | typeof JobStatuses.cancelled;
+export type EnrichmentRunTerminalStatusFixture = typeof JOB_STATUSES.succeeded | typeof JOB_STATUSES.failed | typeof JOB_STATUSES.cancelled;
 
 export interface ProfileSettingsFixture {
   is_public?: boolean;
@@ -145,7 +140,7 @@ export interface TestStore {
   seedConsoles(consoleIds: string[]): Promise<void>;
   seedLibraryGames(games: LibraryGameFixture[]): Promise<void>;
   setLibraryRefreshOutcome(
-    outcome: typeof JobStatuses.succeeded | typeof JobStatuses.failed,
+    outcome: typeof JOB_STATUSES.succeeded | typeof JOB_STATUSES.failed,
     error?: string,
     resultSummary?: LibraryRefreshResultSummaryFixture,
   ): Promise<void>;
@@ -179,9 +174,9 @@ export interface TestStore {
 }
 
 async function fetchControl(path: string, body?: unknown): Promise<void> {
-  const res = await fetch(`${MOCK_BASE}${path}`, {
-    method: HttpMethods.post,
-    headers: { [CONTENT_TYPE_HEADER]: ContentTypes.json },
+  const res = await fetch(`${MOCK_CURATOR_ORIGIN}${path}`, {
+    method: HTTP_METHODS.post,
+    headers: { [CONTENT_TYPE_HEADER]: CONTENT_TYPES.json },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -196,17 +191,17 @@ export interface IdentityConfig {
 }
 
 export async function applyAnonymousRoutes(page: Page): Promise<void> {
-  await page.route(`**${BffPaths.user}**`, route => route.fulfill({ json: null }));
-  await page.route(`**${BffPaths.login}**`, route => route.fulfill({ body: newText() }));
+  await page.route(`**${BFF_PATHS.user}**`, route => route.fulfill({ json: null }));
+  await page.route(`**${BFF_PATHS.login}**`, route => route.fulfill({ body: newText() }));
 }
 
 export function identityCookies(identity: IdentityConfig): { name: string; value: string; url: string }[] {
   const email = identity.email ?? `${identity.sub}@test.invalid`;
   const name = identity.name ?? email;
   return [
-    { name: E2eIdentityCookies.sub, value: identity.sub, url: MOCK_OIDC_BASE },
-    { name: E2eIdentityCookies.email, value: email, url: MOCK_OIDC_BASE },
-    { name: E2eIdentityCookies.name, value: name, url: MOCK_OIDC_BASE },
+    { name: E2E_CONTRACT.identityCookies.sub, value: identity.sub, url: MOCK_OIDC_COOKIE_URL },
+    { name: E2E_CONTRACT.identityCookies.email, value: email, url: MOCK_OIDC_COOKIE_URL },
+    { name: E2E_CONTRACT.identityCookies.name, value: name, url: MOCK_OIDC_COOKIE_URL },
   ];
 }
 
@@ -217,12 +212,12 @@ export async function applyAuthRoutes(page: Page, identity: IdentityConfig): Pro
     route.continue({ headers: { ...route.request().headers(), [E2E_CONTRACT.subHeader]: identity.sub } }),
   );
 
-  await page.goto(BffPaths.login);
+  await page.goto(BFF_PATHS.login);
 }
 
 export async function signInAsAdmin(page: Page): Promise<void> {
-  await page.context().addCookies([{ name: E2eIdentityCookies.admin, value: String(true), url: MOCK_OIDC_BASE }]);
-  await page.goto(BffPaths.login);
+  await page.context().addCookies([{ name: E2E_CONTRACT.identityCookies.admin, value: String(true), url: MOCK_OIDC_COOKIE_URL }]);
+  await page.goto(BFF_PATHS.login);
 }
 
 type LibrarianFixtures = {
@@ -237,44 +232,44 @@ export const test = base.extend<LibrarianFixtures>({
   store: async ({}, use) => {
     const s: TestStore = {
       async reset() {
-        await fetchControl(ControlRoutes.reset);
+        await fetchControl(CONTROL_ROUTES.reset);
       },
       async seedPsnLink(link) {
-        await fetchControl(ControlRoutes.psnLink, link ?? {});
+        await fetchControl(CONTROL_ROUTES.psnLink, link ?? {});
       },
       async seedPsnPreferences(prefs) {
-        await fetchControl(ControlRoutes.psnPreferences, prefs);
+        await fetchControl(CONTROL_ROUTES.psnPreferences, prefs);
       },
       async seedEnrichmentKeys(status) {
-        await fetchControl(ControlRoutes.enrichmentKeys, status);
+        await fetchControl(CONTROL_ROUTES.enrichmentKeys, status);
       },
       async seedCatalogGames(games) {
-        await fetchControl(ControlRoutes.catalogGames, { games });
+        await fetchControl(CONTROL_ROUTES.catalogGames, { games });
       },
       async seedStoreSearchHits(hits) {
-        await fetchControl(ControlRoutes.storeSearchHits, { hits });
+        await fetchControl(CONTROL_ROUTES.storeSearchHits, { hits });
       },
       async seedAdmin(isAdmin = true) {
-        await fetchControl(ControlRoutes.admin, { isAdmin });
+        await fetchControl(CONTROL_ROUTES.admin, { isAdmin });
       },
       async seedConsoles(consoleIds) {
-        await fetchControl(ControlRoutes.consoles, { consoleIds });
+        await fetchControl(CONTROL_ROUTES.consoles, { consoleIds });
       },
       async seedLibraryGames(games) {
-        await fetchControl(ControlRoutes.libraryGames, { games });
+        await fetchControl(CONTROL_ROUTES.libraryGames, { games });
       },
       async setLibraryRefreshOutcome(outcome, error, resultSummary) {
-        await fetchControl(ControlRoutes.libraryRefreshOutcome, {
+        await fetchControl(CONTROL_ROUTES.libraryRefreshOutcome, {
           status: outcome,
           error,
           result_summary: resultSummary,
         });
       },
       async seedEnrichmentRun(run) {
-        await fetchControl(ControlRoutes.enrichmentRun, run);
+        await fetchControl(CONTROL_ROUTES.enrichmentRun, run);
       },
       async setEnrichmentRunOutcome(outcome, error, resultSummary) {
-        await fetchControl(ControlRoutes.enrichmentRunOutcome, {
+        await fetchControl(CONTROL_ROUTES.enrichmentRunOutcome, {
           status: outcome,
           error,
           result_summary: resultSummary,
@@ -282,43 +277,43 @@ export const test = base.extend<LibrarianFixtures>({
       },
 
       async seedUser(sub) {
-        await fetchControl(ControlRoutes.seedUser, { sub });
+        await fetchControl(CONTROL_ROUTES.seedUser, { sub });
       },
       async seedUserPsnLink(sub, link) {
-        await fetchControl(ControlRoutes.userPsnLink, { sub, ...(link ?? {}) });
+        await fetchControl(CONTROL_ROUTES.userPsnLink, { sub, ...(link ?? {}) });
       },
       async seedUserPsnPreferences(sub, prefs) {
-        await fetchControl(ControlRoutes.userPsnPreferences, { sub, ...prefs });
+        await fetchControl(CONTROL_ROUTES.userPsnPreferences, { sub, ...prefs });
       },
       async seedUserPsnProfile(sub, profile) {
-        await fetchControl(ControlRoutes.userPsnProfile, { sub, ...profile });
+        await fetchControl(CONTROL_ROUTES.userPsnProfile, { sub, ...profile });
       },
       async seedUserRefreshSchedule(sub, schedule) {
-        await fetchControl(ControlRoutes.userRefreshSchedule, { sub, ...(schedule ?? {}) });
+        await fetchControl(CONTROL_ROUTES.userRefreshSchedule, { sub, ...(schedule ?? {}) });
       },
       async seedUserProfileSettings(sub, settings) {
-        await fetchControl(ControlRoutes.userProfileSettings, { sub, ...settings });
+        await fetchControl(CONTROL_ROUTES.userProfileSettings, { sub, ...settings });
       },
       async seedUserLibraryGames(sub, games) {
-        await fetchControl(ControlRoutes.userLibraryGames, { sub, games });
+        await fetchControl(CONTROL_ROUTES.userLibraryGames, { sub, games });
       },
       async seedUserCollections(sub, definitions) {
-        await fetchControl(ControlRoutes.userCollections, { sub, definitions });
+        await fetchControl(CONTROL_ROUTES.userCollections, { sub, definitions });
       },
       async seedFollow(followerSub, followedSub) {
-        await fetchControl(ControlRoutes.follow, { follower_sub: followerSub, followed_sub: followedSub });
+        await fetchControl(CONTROL_ROUTES.follow, { follower_sub: followerSub, followed_sub: followedSub });
       },
       async seedUserPsPlusRotation(sub, rotation) {
-        await fetchControl(ControlRoutes.userPsPlusRotation, { sub, ...rotation });
+        await fetchControl(CONTROL_ROUTES.userPsPlusRotation, { sub, ...rotation });
       },
       async seedUserFriendRequests(sub, requests) {
-        await fetchControl(ControlRoutes.userFriendRequests, { sub, requests });
+        await fetchControl(CONTROL_ROUTES.userFriendRequests, { sub, requests });
       },
       async seedConsoleDeviceLink(consoleId, link) {
-        await fetchControl(ControlRoutes.consoleDeviceLink, { console_id: consoleId, ...(link ?? {}) });
+        await fetchControl(CONTROL_ROUTES.consoleDeviceLink, { console_id: consoleId, ...(link ?? {}) });
       },
       async seedHiddenLibraryGames(gameIds) {
-        await fetchControl(ControlRoutes.hiddenLibraryGames, { game_ids: gameIds });
+        await fetchControl(CONTROL_ROUTES.hiddenLibraryGames, { game_ids: gameIds });
       },
     };
     await use(s);
@@ -330,7 +325,7 @@ export const test = base.extend<LibrarianFixtures>({
   },
 
   authedPage: async ({ page }, use) => {
-    await applyAuthRoutes(page, { sub: DEFAULT_E2E_SUB });
+    await applyAuthRoutes(page, { sub: E2E_CONTRACT.defaultSub });
     await use(page);
   },
 

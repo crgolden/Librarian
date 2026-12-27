@@ -1,15 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { LARGEST_PERCENT, newId, newMemberOf, newMemberOtherThan, newPositiveBelow, newText, newUtcInstant } from '@crgolden/modules/testing';
 import {
-  LARGEST_PERCENT,
-  newId,
-  newMemberOf,
-  newMemberOtherThan,
-  newText,
-  newUtcInstant,
-  randomIntBetween,
-} from '@crgolden/modules/testing';
-import {
-  DEFAULT_E2E_SUB,
+  E2E_CONTRACT,
   newCatalogGame,
   newFutureInstant,
   newLibraryGame,
@@ -19,13 +11,15 @@ import {
   type LibraryGameFixture,
 } from '../fixtures.js';
 import { admittedGameId } from '../mocks/curator.js';
-import { AppUrls, catalogGameUrl } from '../../src/app/app-paths';
-import { JobStatuses, RefreshCadences, SchedulePausedReasons, TrophyMatches } from '../../src/curator/curator.models';
+import { APP_URLS, catalogGameUrl } from '../../src/app/app-paths';
+import { JOB_STATUSES, REFRESH_CADENCES, SCHEDULE_PAUSED_REASONS, TROPHY_MATCHES } from '../../src/curator/curator.models';
 import { SUMMARY_TITLE_DISPLAY_CAP } from '../../src/library/library-summary';
 import { LIBRARY_PLATFORM_ID_PREFIX, LIBRARY_ROW_ID_PREFIX, libraryRowId } from '../../src/library/library-ids';
-import { LIBRARY_PAGE_SIZE, LIBRARY_PAGE_SIZE_CEILING, LibraryQueryParams } from '../../src/library/library.query';
+import { LIBRARY_PAGE_SIZE, LIBRARY_PAGE_SIZE_CEILING, LIBRARY_QUERY_PARAMS } from '../../src/library/library.query';
 import { pageSizeChoicesUpTo } from '../../src/shared/page-size/page-size.preference';
 import { Given, Then, When } from './fixtures.js';
+
+const FIRST_ITEM = 0;
 
 const LIBRARY_ROWS = `[id^="${LIBRARY_ROW_ID_PREFIX}"]`;
 const LIBRARY_PLATFORM_TAGS = `[id^="${LIBRARY_PLATFORM_ID_PREFIX}"]`;
@@ -35,7 +29,7 @@ const UNTOUCHED = 0;
 const NONE_MORE = 0;
 const LIBRARY_CHOSEN_PAGE_SIZE = newMemberOtherThan(pageSizeChoicesUpTo(LIBRARY_PAGE_SIZE_CEILING, LIBRARY_PAGE_SIZE), LIBRARY_PAGE_SIZE);
 const SCHEDULE_NEXT_RUN_AT = newFutureInstant();
-const SCHEDULE_PAUSED_REASON = newMemberOf(Object.values(SchedulePausedReasons));
+const SCHEDULE_PAUSED_REASON = newMemberOf(Object.values(SCHEDULE_PAUSED_REASONS));
 
 function rowIds(rows: Locator): Promise<string[]> {
   return rows.evaluateAll((elements) => elements.map((element) => element.id));
@@ -50,20 +44,20 @@ function row(page: Page, gameId: string): Locator {
 }
 
 async function searchTheManualAddPanelFor(page: Page, term: string): Promise<void> {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await page.locator('#library-add-manual-toggle').click();
   await page.locator('#library-manual-search').fill(term);
   await page.locator('#library-manual-search-submit').click();
 }
 
 Given('the next library refresh will fail', async ({ store }) => {
-  await store.setLibraryRefreshOutcome(JobStatuses.failed, newId());
+  await store.setLibraryRefreshOutcome(JOB_STATUSES.failed, newId());
 });
 
 Given('the next library refresh will enrich more titles than the summary lists', async ({ store, ctx }) => {
-  ctx.overflowCount = randomIntBetween(1, SUMMARY_TITLE_DISPLAY_CAP);
+  ctx.overflowCount = newPositiveBelow(SUMMARY_TITLE_DISPLAY_CAP);
   ctx.openCriticTitleCount = ONE_GAME;
-  await store.setLibraryRefreshOutcome(JobStatuses.succeeded, undefined, {
+  await store.setLibraryRefreshOutcome(JOB_STATUSES.succeeded, undefined, {
     rawg_enriched_titles: Array.from({ length: SUMMARY_TITLE_DISPLAY_CAP + ctx.overflowCount }, newId),
     opencritic_enriched_titles: [newId()],
     opencritic_topup_incomplete: true,
@@ -102,7 +96,7 @@ Given('my library holds a game owned on several platforms and one on none', asyn
 
 Given('my library holds a partly completed game, an untouched one and one with no trophy match', async ({ store, ctx }) => {
   ctx.libraryGames = [
-    { ...newLibraryGame(), percent_completed: randomIntBetween(1, LARGEST_PERCENT) },
+    { ...newLibraryGame(), percent_completed: newPositiveBelow(LARGEST_PERCENT) },
     { ...newLibraryGame(), percent_completed: UNTOUCHED },
     newLibraryGame(),
   ];
@@ -130,7 +124,7 @@ Given('my library holds two games whose titles sort in a known order', async ({ 
 });
 
 Given('my library holds more games than fit on one page', async ({ store, ctx }) => {
-  ctx.overflowCount = randomIntBetween(1, LIBRARY_PAGE_SIZE);
+  ctx.overflowCount = newPositiveBelow(LIBRARY_PAGE_SIZE);
   await store.seedLibraryGames(Array.from({ length: LIBRARY_PAGE_SIZE + ctx.overflowCount }, newLibraryGame));
 });
 
@@ -139,14 +133,14 @@ Given('my library holds enough games to fill either page size', async ({ store }
 });
 
 Given('I have moved to the next page of my library', async ({ page }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await page.locator('#library-next').click();
   await expect(page.locator('#library-prev')).toBeEnabled();
 });
 
 Given('my library holds more games sharing a word than fit on one page, and others', async ({ store, ctx }) => {
   ctx.searchTerm = newText();
-  ctx.overflowCount = randomIntBetween(1, LIBRARY_PAGE_SIZE);
+  ctx.overflowCount = newPositiveBelow(LIBRARY_PAGE_SIZE);
   const matchingGames = titlesInSortedOrder(LIBRARY_PAGE_SIZE + ctx.overflowCount).map((suffix) => ({
     ...newLibraryGame(),
     title: `${ctx.searchTerm} ${suffix}`,
@@ -162,14 +156,14 @@ Given('my library holds two games', async ({ store, ctx }) => {
 
 Given('I have hidden one of them', async ({ page, ctx }) => {
   const [hiddenGame] = ctx.libraryGames;
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await page.locator(`#library-hide-${hiddenGame.game_id}`).click();
   await expect(row(page, hiddenGame.game_id)).toHaveCount(NO_ELEMENTS);
 });
 
 Given('I have hidden one of them and opened my hidden games', async ({ page, ctx }) => {
   const [hiddenGame] = ctx.libraryGames;
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await page.locator(`#library-hide-${hiddenGame.game_id}`).click();
   await page.locator('#library-show-hidden').click();
   await expect(row(page, hiddenGame.game_id)).toBeVisible();
@@ -183,9 +177,9 @@ Given('my library holds a game I have hidden', async ({ store, ctx }) => {
 
 Given('my library is public and holds a game', async ({ page, store, ctx }) => {
   ctx.libraryGames = [newLibraryGame()];
-  await store.seedUserProfileSettings(DEFAULT_E2E_SUB, { is_public: true, show_library: true });
-  await store.seedUserLibraryGames(DEFAULT_E2E_SUB, ctx.libraryGames);
-  await page.goto(AppUrls.profile);
+  await store.seedUserProfileSettings(E2E_CONTRACT.defaultSub, { is_public: true, show_library: true });
+  await store.seedUserLibraryGames(E2E_CONTRACT.defaultSub, ctx.libraryGames);
+  await page.goto(APP_URLS.profile);
 });
 
 Given('my library holds a game', async ({ store }) => {
@@ -199,21 +193,21 @@ Given('my PlayStation account is linked and harvests trophies', async ({ store }
 
 Given('my library holds a game with a matched trophy list', async ({ store, ctx }) => {
   ctx.libraryGames = [
-    { ...newLibraryGame(), percent_completed: randomIntBetween(1, LARGEST_PERCENT + 1), trophy_match: TrophyMatches.matched },
+    { ...newLibraryGame(), percent_completed: newPositiveBelow(LARGEST_PERCENT + 1), trophy_match: TROPHY_MATCHES.matched },
   ];
   await store.seedLibraryGames(ctx.libraryGames);
 });
 
 Given('my refresh schedule runs daily and has run before', async ({ store }) => {
-  await store.seedUserRefreshSchedule(DEFAULT_E2E_SUB, {
-    cadence: RefreshCadences.daily,
+  await store.seedUserRefreshSchedule(E2E_CONTRACT.defaultSub, {
+    cadence: REFRESH_CADENCES.daily,
     next_run_at: SCHEDULE_NEXT_RUN_AT,
     last_run_at: newUtcInstant(),
   });
 });
 
 Given('my refresh schedule is paused', async ({ store }) => {
-  await store.seedUserRefreshSchedule(DEFAULT_E2E_SUB, { next_run_at: SCHEDULE_NEXT_RUN_AT, paused_reason: SCHEDULE_PAUSED_REASON });
+  await store.seedUserRefreshSchedule(E2E_CONTRACT.defaultSub, { next_run_at: SCHEDULE_NEXT_RUN_AT, paused_reason: SCHEDULE_PAUSED_REASON });
 });
 
 Given('the Store holds games the catalog does not', async ({ store, ctx }) => {
@@ -240,22 +234,22 @@ Given('the catalog holds a game I already own', async ({ store, ctx }) => {
 });
 
 When('I open my library', async ({ page }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
 });
 
 When('I refresh my library', async ({ page }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await page.locator('#library-refresh').click();
 });
 
 When('I search my library for that title', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(ctx.libraryGames.length);
   await page.locator('#library-search').fill(ctx.searchTerm);
 });
 
 When('I filter my library by that genre', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(ctx.libraryGames.length);
   await page.locator('#library-genre-filter').selectOption(ctx.chosenGenre);
 });
@@ -277,7 +271,7 @@ When('I go to the previous library page', async ({ page }) => {
 });
 
 When('I open my library and choose another page size', async ({ page }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await page.locator('#library-page-size').selectOption(String(LIBRARY_CHOSEN_PAGE_SIZE));
 });
@@ -295,18 +289,18 @@ async function expectRowOrder(page: Page, games: readonly { game_id: string }[])
 }
 
 async function openTheFirstLibraryPage(page: Page): Promise<void> {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await expect(page.locator('#library-next')).toBeEnabled();
 }
 
 Given('I am looking at my library in title order', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expectRowOrder(page, ctx.libraryGames);
 });
 
 Given('I have sorted my library by title', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expectRowOrder(page, ctx.libraryGames);
   await page.locator('#library-sort-title').click();
   await expectRowOrder(page, [...ctx.libraryGames].reverse());
@@ -323,19 +317,19 @@ Given('I am on the second library page', async ({ page, ctx }) => {
 });
 
 Given('I have chosen another library page size', async ({ page }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await page.locator('#library-page-size').selectOption(String(LIBRARY_CHOSEN_PAGE_SIZE));
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_CHOSEN_PAGE_SIZE);
 });
 
 Given('I have searched for that word, sorted by title in reverse', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await page.locator('#library-search').fill(ctx.searchTerm);
-  await expect.poll(() => new URL(page.url()).searchParams.get(LibraryQueryParams.q)).toBe(ctx.searchTerm);
+  await expect.poll(() => new URL(page.url()).searchParams.get(LIBRARY_QUERY_PARAMS.q)).toBe(ctx.searchTerm);
   await page.locator('#library-sort-title').click();
-  await expectRowOrder(page, [...ctx.libraryGames].reverse().slice(0, LIBRARY_PAGE_SIZE));
+  await expectRowOrder(page, [...ctx.libraryGames].reverse().slice(FIRST_ITEM, LIBRARY_PAGE_SIZE));
 });
 
 Given('I have gone on to the next page of those matches', async ({ page, ctx }) => {
@@ -344,10 +338,10 @@ Given('I have gone on to the next page of those matches', async ({ page, ctx }) 
 });
 
 When('I search for that word and sort by title in reverse', async ({ page, ctx }) => {
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await page.locator('#library-search').fill(ctx.searchTerm);
-  await expect.poll(() => new URL(page.url()).searchParams.get(LibraryQueryParams.q)).toBe(ctx.searchTerm);
+  await expect.poll(() => new URL(page.url()).searchParams.get(LIBRARY_QUERY_PARAMS.q)).toBe(ctx.searchTerm);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(LIBRARY_PAGE_SIZE);
   await page.locator('#library-sort-title').click();
 });
@@ -359,7 +353,7 @@ When('I search for one of the matches by its whole title', async ({ page, ctx })
 
 When('I hide one of them', async ({ page, ctx }) => {
   const [hiddenGame] = ctx.libraryGames;
-  await page.goto(AppUrls.library);
+  await page.goto(APP_URLS.library);
   await expect(page.locator(LIBRARY_ROWS)).toHaveCount(ctx.libraryGames.length);
   await expect(page.locator('#library-show-hidden')).toHaveCount(NO_ELEMENTS);
   await page.locator(`#library-hide-${hiddenGame.game_id}`).click();
@@ -407,12 +401,12 @@ Then('I am told my library is empty', async ({ page }) => {
 });
 
 Then('I am told the library was catalogued', async ({ page }) => {
-  await expect(page.locator('#library-refresh-status')).toHaveAttribute('data-status', JobStatuses.succeeded);
+  await expect(page.locator('#library-refresh-status')).toHaveAttribute('data-status', JOB_STATUSES.succeeded);
   await expect(page.locator('#library-refresh-succeeded')).toBeVisible();
 });
 
 Then('I am told the refresh failed', async ({ page }) => {
-  await expect(page.locator('#library-refresh-status')).toHaveAttribute('data-status', JobStatuses.failed);
+  await expect(page.locator('#library-refresh-status')).toHaveAttribute('data-status', JOB_STATUSES.failed);
   await expect(page.locator('#library-refresh-failed')).toBeVisible();
 });
 
@@ -529,7 +523,7 @@ Then('I am back on the first library page, showing that many games', async ({ pa
 
 Then('the first page holds the matches from the end of the title order', async ({ page, ctx }) => {
   const descending = [...ctx.libraryGames].reverse().map((game) => libraryRowId(game.game_id));
-  await expect.poll(() => rowIds(page.locator(LIBRARY_ROWS))).toEqual(descending.slice(0, LIBRARY_PAGE_SIZE));
+  await expect.poll(() => rowIds(page.locator(LIBRARY_ROWS))).toEqual(descending.slice(FIRST_ITEM, LIBRARY_PAGE_SIZE));
 });
 
 Then('the next page holds the rest of the matches and I cannot go further', async ({ page, ctx }) => {
@@ -583,7 +577,7 @@ Then('they are offered no way to hide it or see what I hid', async ({ secondAuth
 });
 
 Then("the completion column offers the account's trophy setting", async ({ page }) => {
-  await expect(page.locator('#library-header-percent_completed-link')).toHaveAttribute('href', `${AppUrls.account}#pref-trophies`);
+  await expect(page.locator('#library-header-percent_completed-link')).toHaveAttribute('href', `${APP_URLS.account}#pref-trophies`);
 });
 
 Then('the game shows its completion', async ({ page, ctx }) => {
@@ -601,7 +595,7 @@ Then('I see when the next refresh runs', async ({ page }) => {
 });
 
 Then('I am offered my account page to change the schedule', async ({ page }) => {
-  await expect(page.locator('#library-schedule-link')).toHaveAttribute('href', AppUrls.account);
+  await expect(page.locator('#library-schedule-link')).toHaveAttribute('href', APP_URLS.account);
 });
 
 Then('I am told the schedule is paused, and why', async ({ page }) => {

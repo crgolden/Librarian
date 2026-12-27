@@ -1,22 +1,22 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
-import { newMemberOf } from '@crgolden/modules/testing';
+import { newMemberOf, newPositiveBelow } from '@crgolden/modules/testing';
 import e2eSettings from '../e2e-settings.json';
-import { AppUrls } from '../../src/app/app-paths';
-import { ConsoleDeviceLinkStates, ConsolePlatforms, StorageKinds } from '../../src/curator/curator.models';
+import { APP_URLS } from '../../src/app/app-paths';
+import { CONSOLE_DEVICE_LINK_STATES, CONSOLE_PLATFORMS, STORAGE_KINDS } from '../../src/curator/curator.models';
 import { Given, Then, When } from './fixtures.js';
 
 const NO_ELEMENTS = 0;
 const OLDER_PLATFORMS = [
-  ConsolePlatforms.ps3,
-  ConsolePlatforms.psvita,
-  ConsolePlatforms.psp,
-  ConsolePlatforms.ps2,
-  ConsolePlatforms.ps1,
+  CONSOLE_PLATFORMS.ps3,
+  CONSOLE_PLATFORMS.psvita,
+  CONSOLE_PLATFORMS.psp,
+  CONSOLE_PLATFORMS.ps2,
+  CONSOLE_PLATFORMS.ps1,
 ];
 
 async function addConsole(page: Page, platform: string): Promise<string> {
-  await page.goto(AppUrls.consoles);
+  await page.goto(APP_URLS.consoles);
   await page.locator('#consoles-add-console').click();
   await page.locator('#consoleName').fill(randomUUID());
   await page.locator('#consolePlatform').selectOption(platform);
@@ -33,9 +33,9 @@ async function addConsole(page: Page, platform: string): Promise<string> {
 async function addDriveAttachedTo(page: Page, consoleId: string): Promise<void> {
   await page.locator('#consoles-add-device').click();
   await page.locator('#deviceName').fill(randomUUID());
-  await page.locator('#deviceKind').selectOption(StorageKinds.m2);
-  await expect(page.locator('#deviceKind')).toHaveValue(StorageKinds.m2);
-  await page.locator('#deviceCapacityGb').fill(String(randomInt(1, e2eSettings.consoles.driveCapacityGbExclusiveCeiling)));
+  await page.locator('#deviceKind').selectOption(STORAGE_KINDS.m2);
+  await expect(page.locator('#deviceKind')).toHaveValue(STORAGE_KINDS.m2);
+  await page.locator('#deviceCapacityGb').fill(String(newPositiveBelow(e2eSettings.consoles.driveCapacityGbExclusiveCeiling)));
   await page.locator('#device-create-submit').click();
   await expect(page.locator('#device-name-0')).toBeVisible();
   await expect(page.locator('#devices-empty')).toHaveCount(NO_ELEMENTS);
@@ -49,7 +49,7 @@ async function addDriveAttachedTo(page: Page, consoleId: string): Promise<void> 
 Given('I have a console whose PlayStation device link is deactivated', async ({ store }) => {
   const consoleId = randomUUID();
   await store.seedConsoles([consoleId]);
-  await store.seedConsoleDeviceLink(consoleId, { state: ConsoleDeviceLinkStates.deviceDeactivated });
+  await store.seedConsoleDeviceLink(consoleId, { state: CONSOLE_DEVICE_LINK_STATES.deviceDeactivated });
 });
 
 Given('I have a console with no device link', async ({ store }) => {
@@ -57,7 +57,7 @@ Given('I have a console with no device link', async ({ store }) => {
 });
 
 Given('I have added a PlayStation 5 console', async ({ page, ctx }) => {
-  ctx.consoleId = await addConsole(page, ConsolePlatforms.ps5);
+  ctx.consoleId = await addConsole(page, CONSOLE_PLATFORMS.ps5);
 });
 
 Given('I have added a storage drive attached to that console', async ({ page, ctx }) => {
@@ -66,11 +66,11 @@ Given('I have added a storage drive attached to that console', async ({ page, ct
 });
 
 When('I open my consoles and storage', async ({ page }) => {
-  await page.goto(AppUrls.consoles);
+  await page.goto(APP_URLS.consoles);
 });
 
 When('I add a PlayStation 5 console', async ({ page, ctx }) => {
-  ctx.consoleId = await addConsole(page, ConsolePlatforms.ps5);
+  ctx.consoleId = await addConsole(page, CONSOLE_PLATFORMS.ps5);
 });
 
 When('I add a console on an older PlayStation', async ({ page, ctx }) => {
@@ -105,11 +105,11 @@ Then('I see that console on that PlayStation', async ({ page, ctx }) => {
 });
 
 Then("I am told the console's device link is deactivated", async ({ page }) => {
-  await expect(page.locator('#console-device-link-0')).toHaveAttribute('data-state', ConsoleDeviceLinkStates.deviceDeactivated);
+  await expect(page.locator('#console-device-link-0')).toHaveAttribute('data-state', CONSOLE_DEVICE_LINK_STATES.deviceDeactivated);
 });
 
 Then('I am offered my account page to manage it', async ({ page }) => {
-  await expect(page.locator('#console-device-link-account-0')).toHaveAttribute('href', AppUrls.account);
+  await expect(page.locator('#console-device-link-account-0')).toHaveAttribute('href', APP_URLS.account);
 });
 
 Then('I am told nothing about a device link', async ({ page }) => {

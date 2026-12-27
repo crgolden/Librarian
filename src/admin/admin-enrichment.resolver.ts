@@ -4,21 +4,21 @@ import { ResolveFn } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { CuratorService } from '../curator/curator.service';
 import { EnrichmentRunStatusResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { statusCodeOf } from '../shared/http-status';
 
 export type ResolvedEnrichmentRun =
-  | { status: typeof ResolvedStatuses.ok; run: EnrichmentRunStatusResponse }
-  | { status: typeof ResolvedStatuses.none }
-  | { status: typeof ResolvedStatuses.error };
+  | { status: typeof RESOLVED_STATUSES.ok; run: EnrichmentRunStatusResponse }
+  | { status: typeof RESOLVED_STATUSES.none }
+  | { status: typeof RESOLVED_STATUSES.error };
 
 export const latestEnrichmentRunResolver: ResolveFn<ResolvedEnrichmentRun> = () => {
   const curator = inject(CuratorService);
 
   return curator.getLatestEnrichmentRun().pipe(
-    map((run): ResolvedEnrichmentRun => ({ status: ResolvedStatuses.ok, run })),
+    map((run): ResolvedEnrichmentRun => ({ status: RESOLVED_STATUSES.ok, run })),
     catchError((err: HttpErrorResponse) =>
-      of<ResolvedEnrichmentRun>(statusCodeOf(err) === HttpStatusCode.NotFound ? { status: ResolvedStatuses.none } : { status: ResolvedStatuses.error }),
+      of<ResolvedEnrichmentRun>(statusCodeOf(err) === HttpStatusCode.NotFound ? { status: RESOLVED_STATUSES.none } : { status: RESOLVED_STATUSES.error }),
     ),
   );
 };

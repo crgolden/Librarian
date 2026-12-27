@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RAWG_HOME_URL, RawgAttributionComponent } from './rawg-attribution.component';
-import { ProviderNames } from '../../../shared/provider-names';
-import { HtmlLinkTargets, LinkRelTokens } from '../../../testing/html-constants';
+import { PROVIDER_NAMES } from '../../../shared/provider-names';
+import { HTML_LINK_TARGETS, LINK_REL_TOKENS } from '../../../testing/html-constants';
 
 function configure(): ComponentFixture<RawgAttributionComponent> {
   TestBed.configureTestingModule({ imports: [RawgAttributionComponent] });
@@ -16,14 +16,14 @@ describe('RawgAttributionComponent', () => {
 
     const link = compiled.querySelector('#rawg-attribution a');
     expect(link?.getAttribute('href')).toBe(RAWG_HOME_URL);
-    expect(link?.textContent).toContain(ProviderNames.rawg);
+    expect(link?.textContent).toContain(PROVIDER_NAMES.rawg);
   });
 
   it('opens the link in a new tab without handing RAWG the opener', () => {
     const compiled: HTMLElement = configure().nativeElement;
 
     const link = compiled.querySelector('#rawg-attribution a');
-    expect(link?.getAttribute('target')).toBe(HtmlLinkTargets.blank);
-    expect(link?.getAttribute('rel')).toContain(LinkRelTokens.noopener);
+    expect(link?.getAttribute('target')).toBe(HTML_LINK_TARGETS.blank);
+    expect(link?.getAttribute('rel')).toContain(LINK_REL_TOKENS.noopener);
   });
 });

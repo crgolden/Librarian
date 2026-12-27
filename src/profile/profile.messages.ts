@@ -22,7 +22,7 @@ export const SETTING_UPDATE_ERROR = 'Failed to update setting. Please try again.
 
 export const LINK_SAVE_ERROR = 'Failed to save the link. Please try again.';
 
-export const StatTileCaptions = {
+export const STAT_TILE_CAPTIONS = {
   followers: 'Followers',
   following: 'Following',
 } as const;
@@ -30,3 +30,9 @@ export const StatTileCaptions = {
 export function statTileAccessibleName(caption: string, count: number): string {
   return `${caption} ${count}`;
 }
+
+export const SETTINGS_CRUMB_LABEL = 'Settings';
+
+export const LINK_REMOVE_ERROR = 'Failed to remove the link. Please try again.';
+
+export const UNFOLLOW_USER_ERROR = 'Unable to unfollow this user.';

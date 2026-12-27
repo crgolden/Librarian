@@ -1,5 +1,7 @@
 import type { LibraryGameFixture } from '../fixtures.js';
 
+const NOTHING_COUNTED = 0;
+
 export class ScenarioContext {
   libraryGames: LibraryGameFixture[] = [];
   trophyLevel: number | null = null;
@@ -53,8 +55,8 @@ export class ScenarioContext {
   set profileHandle(handle: string) {
     this.profileHandleValue = handle;
   }
-  overflowCount = 0;
-  openCriticTitleCount = 0;
+  overflowCount = NOTHING_COUNTED;
+  openCriticTitleCount = NOTHING_COUNTED;
   private searchTermValue: string | null = null;
   private firstStoreHitIdValue: string | null = null;
 
@@ -82,11 +84,11 @@ export class ScenarioContext {
 
   curatorRequests: string[] = [];
   expectedSizeSources: string[] = [];
-  unmeasuredCount = 0;
+  unmeasuredCount = NOTHING_COUNTED;
   renamedCollection: string | null = null;
   storedCollectionName: string | null = null;
-  enrichmentStarts = 0;
-  enrichmentPolls = 0;
+  enrichmentStarts = NOTHING_COUNTED;
+  enrichmentPolls = NOTHING_COUNTED;
   private enrichmentRunIdValue: string | null = null;
 
   get enrichmentRunId(): string {

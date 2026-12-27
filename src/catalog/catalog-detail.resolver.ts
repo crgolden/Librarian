@@ -4,20 +4,20 @@ import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { CuratorService } from '../curator/curator.service';
 import { GameSummaryResponse, PublicCollectionSummaryResponse } from '../curator/curator.models';
-import { RouteParams } from '../app/app-paths';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { ROUTE_PARAMS } from '../app/app-paths';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { statusCodeOf } from '../shared/http-status';
 
 export type ResolvedCatalogGame =
-  | { status: typeof ResolvedStatuses.ok; game: GameSummaryResponse; collections: PublicCollectionSummaryResponse[] }
-  | { status: typeof ResolvedStatuses.notFound }
-  | { status: typeof ResolvedStatuses.error };
+  | { status: typeof RESOLVED_STATUSES.ok; game: GameSummaryResponse; collections: PublicCollectionSummaryResponse[] }
+  | { status: typeof RESOLVED_STATUSES.notFound }
+  | { status: typeof RESOLVED_STATUSES.error };
 
 export const catalogDetailResolver: ResolveFn<ResolvedCatalogGame> = (route: ActivatedRouteSnapshot) => {
   const curator = inject(CuratorService);
-  const gameId = route.paramMap.get(RouteParams.gameId);
+  const gameId = route.paramMap.get(ROUTE_PARAMS.gameId);
   if (gameId === null) {
-    return of<ResolvedCatalogGame>({ status: ResolvedStatuses.notFound });
+    return of<ResolvedCatalogGame>({ status: RESOLVED_STATUSES.notFound });
   }
 
   const collections = curator
@@ -25,9 +25,9 @@ export const catalogDetailResolver: ResolveFn<ResolvedCatalogGame> = (route: Act
     .pipe(catchError(() => of({ collections: [] as PublicCollectionSummaryResponse[], total: 0 })));
 
   return forkJoin({ game: curator.getCatalogGame(gameId), collections }).pipe(
-    map((data): ResolvedCatalogGame => ({ status: ResolvedStatuses.ok, game: data.game, collections: data.collections.collections })),
+    map((data): ResolvedCatalogGame => ({ status: RESOLVED_STATUSES.ok, game: data.game, collections: data.collections.collections })),
     catchError((err: HttpErrorResponse) =>
-      of<ResolvedCatalogGame>(statusCodeOf(err) === HttpStatusCode.NotFound ? { status: ResolvedStatuses.notFound } : { status: ResolvedStatuses.error }),
+      of<ResolvedCatalogGame>(statusCodeOf(err) === HttpStatusCode.NotFound ? { status: RESOLVED_STATUSES.notFound } : { status: RESOLVED_STATUSES.error }),
     ),
   );
 };

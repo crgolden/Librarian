@@ -1,4 +1,4 @@
-import { type RefreshCadence, RefreshCadences, SchedulePausedReasons } from '../curator/curator.models';
+import { type RefreshCadence, REFRESH_CADENCES, SCHEDULE_PAUSED_REASONS } from '../curator/curator.models';
 
 export const PREFERENCE_UPDATE_ERROR ='Failed to update preference. Please try again.';
 
@@ -24,7 +24,7 @@ export function npssoLengthError(length: number): string {
   return `That NPSSO token is ${length} characters; it should be ${NPSSO_LENGTH}. Copy the whole value and try again.`;
 }
 
-export const PsnLinkErrorCodes = {
+export const PSN_LINK_ERROR_CODES = {
   mismatch: 'mismatch',
   unverified: 'unverified',
   authFailed: 'auth_failed',
@@ -32,29 +32,29 @@ export const PsnLinkErrorCodes = {
 } as const;
 
 export const LINK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  [PsnLinkErrorCodes.mismatch]:
+  [PSN_LINK_ERROR_CODES.mismatch]:
     "The PlayStation Network account you linked doesn't match your account email. Sign into the PSN account that uses this same email, then try again.",
-  [PsnLinkErrorCodes.unverified]:
+  [PSN_LINK_ERROR_CODES.unverified]:
     "That PlayStation Network account's email address isn't verified. Verify it with PlayStation, then try linking again.",
-  [PsnLinkErrorCodes.authFailed]:
+  [PSN_LINK_ERROR_CODES.authFailed]:
     'PlayStation rejected that NPSSO token. It has most likely expired, or was copied incompletely. Get a fresh one and try again — see the FAQ.',
-  [PsnLinkErrorCodes.invalidNpsso]:
+  [PSN_LINK_ERROR_CODES.invalidNpsso]:
     "That doesn't look like an NPSSO token. Paste either the token itself or the whole {\"npsso\": \"...\"} response — see the FAQ.",
 };
 
 export const SCHEDULE_PAUSED_LABELS: Readonly<Record<string, string>> = {
-  [SchedulePausedReasons.psnLinkExpired]:
+  [SCHEDULE_PAUSED_REASONS.psnLinkExpired]:
     'Your PlayStation Network link expired, so scheduled refreshes stopped. Re-link above to resume them.',
-  [SchedulePausedReasons.tooManyConsecutiveFailures]:
+  [SCHEDULE_PAUSED_REASONS.tooManyConsecutiveFailures]:
     'Too many refreshes failed in a row, so scheduled refreshes stopped. Save the schedule again to resume them.',
 };
 
 export const SCHEDULE_PAUSED_FALLBACK_LABEL = 'Scheduled refreshes are paused.';
 
 export const REFRESH_CADENCE_LABELS: Readonly<Record<RefreshCadence, string>> = {
-  [RefreshCadences.daily]: 'Daily',
-  [RefreshCadences.weekly]: 'Weekly',
-  [RefreshCadences.monthly]: 'Monthly',
+  [REFRESH_CADENCES.daily]: 'Daily',
+  [REFRESH_CADENCES.weekly]: 'Weekly',
+  [REFRESH_CADENCES.monthly]: 'Monthly',
 };
 
 export const SCHEDULE_COST_MESSAGE =
@@ -79,3 +79,31 @@ export const GENERIC_LINK_ERROR_MESSAGE =
   'Failed to link PlayStation Network account. Check your NPSSO token and try again.';
 
 export const RAWG_KEY_REQUIRED_ERROR = 'Enter a RAWG API key.';
+
+export const SCHEDULE_SAVE_ERROR = 'Unable to save your refresh schedule.';
+
+export const SCHEDULE_CANCEL_ERROR = 'Unable to cancel your refresh schedule.';
+
+export const ENRICHMENT_KEY_STATUS_LOAD_ERROR = 'Unable to load enrichment key status.';
+
+export const TROPHY_SUMMARY_LOAD_ERROR = 'Unable to load trophy summary.';
+
+export const PSN_IDENTITY_LOAD_ERROR = 'Unable to load PSN identity.';
+
+export const FRIEND_REQUESTS_LOAD_ERROR = 'Unable to load friend requests.';
+
+export const PRESENCE_LOAD_ERROR = 'Unable to load online presence.';
+
+export const REGISTERED_DEVICES_LOAD_ERROR = 'Unable to load registered devices.';
+
+export const DEVICE_LINK_ERROR = 'Unable to link that console.';
+
+export const DEVICE_UNLINK_ERROR = 'Unable to unlink that console.';
+
+export const RAWG_KEY_REMOVE_ERROR = 'Failed to remove RAWG key.';
+
+export const OPENCRITIC_KEY_REQUIRED_ERROR = 'Enter an OpenCritic (RapidAPI) key.';
+
+export const OPENCRITIC_KEY_SAVE_ERROR = 'Failed to save OpenCritic key.';
+
+export const OPENCRITIC_KEY_REMOVE_ERROR = 'Failed to remove OpenCritic key.';

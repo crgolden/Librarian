@@ -7,12 +7,12 @@ import { ANONYMOUS_NAV_LINKS, PRIMARY_NAV_LINKS } from './nav-links';
 import { SiteNavComponent } from './site-nav.component';
 import { AuthService } from '../../auth/auth.service';
 import { AdminService } from '../../admin/admin.service';
-import { BffPaths, SID_QUERY_PARAMETER, loginUrlReturningTo } from '../../shared/bff-contract';
-import { SiteNavIdPrefixes } from './site-nav-ids';
-import { AriaCurrentValues } from '../../testing/html-constants';
+import { BFF_PATHS, SID_QUERY_PARAMETER, loginUrlReturningTo } from '../../shared/bff-contract';
+import { SITE_NAV_ID_PREFIXES } from './site-nav-ids';
+import { ARIA_CURRENT_VALUES } from '../../testing/html-constants';
 import { newEmailAddress, newId } from '@crgolden/modules/testing';
-import { AppUrls } from '../app-paths';
-import { NavLabels, PageTitles } from '../../shared/page-title';
+import { APP_URLS } from '../app-paths';
+import { NAV_LABELS, PAGE_TITLES } from '../../shared/page-title';
 
 const signedInSession = () => {
   const signedInSub = newId();
@@ -22,14 +22,14 @@ const signedInSession = () => {
     email: signal(newEmailAddress()),
     username: signal(null),
     picture: signal(null),
-    logoutUrl: signal(`${BffPaths.logout}?${SID_QUERY_PARAMETER}=${newId()}`),
+    logoutUrl: signal(`${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${newId()}`),
   };
 };
 
 const anonymousSession = () => ({
   sub: signal(null),
   isAuthenticated: signal(false),
-  loginUrl: BffPaths.login,
+  loginUrl: BFF_PATHS.login,
 });
 
 function configure(
@@ -64,7 +64,7 @@ describe('SiteNavComponent — anonymous', () => {
   it('offers Sign in', () => {
     const fixture = configure(anonymousSession());
 
-    expect(textOf(fixture, '#nav-link-signin')).toContain(NavLabels.signIn);
+    expect(textOf(fixture, '#nav-link-signin')).toContain(NAV_LABELS.signIn);
   });
 
   it.each(ANONYMOUS_NAV_LINKS.map((link) => link.label))('offers %s, which needs no account', (label) => {
@@ -81,14 +81,14 @@ describe('SiteNavComponent — anonymous', () => {
 
   it('sends the page the visitor is on as returnTo, so signing in does not dump them at home', async () => {
     const fixture = configure(anonymousSession());
-    await TestBed.inject(Router).navigateByUrl(AppUrls.catalog);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.catalog);
     fixture.detectChanges();
 
     const signInHref = (fixture.nativeElement as HTMLElement)
       .querySelector('#nav-link-signin')
       ?.getAttribute('href');
 
-    expect(signInHref).toBe(loginUrlReturningTo(AppUrls.catalog));
+    expect(signInHref).toBe(loginUrlReturningTo(APP_URLS.catalog));
   });
 
   it('omits returnTo when the visitor is already on the home page', () => {
@@ -98,7 +98,7 @@ describe('SiteNavComponent — anonymous', () => {
       .querySelector('#nav-link-signin')
       ?.getAttribute('href');
 
-    expect(signInHref).toBe(BffPaths.login);
+    expect(signInHref).toBe(BFF_PATHS.login);
   });
 
   it('offers no sign-out, because there is no session to end', () => {
@@ -112,26 +112,26 @@ describe('SiteNavComponent — signed in', () => {
   it('puts exactly the four tab destinations in the tab bar', () => {
     const fixture = configure(signedInSession());
 
-    expect(labelsIn(fixture, `#site-nav-tabbar [id^="${SiteNavIdPrefixes.tabLabel}"]:not(#nav-tab-label-more)`)).toEqual([
-      NavLabels.home,
-      PageTitles.catalog,
-      PageTitles.library,
-      PageTitles.collections,
+    expect(labelsIn(fixture, `#site-nav-tabbar [id^="${SITE_NAV_ID_PREFIXES.tabLabel}"]:not(#nav-tab-label-more)`)).toEqual([
+      NAV_LABELS.home,
+      PAGE_TITLES.catalog,
+      PAGE_TITLES.library,
+      PAGE_TITLES.collections,
     ]);
   });
 
   it('offers More alongside the tabs', () => {
     const fixture = configure(signedInSession());
 
-    expect(textOf(fixture, '#nav-tab-label-more')).toBe(NavLabels.more);
+    expect(textOf(fixture, '#nav-tab-label-more')).toBe(NAV_LABELS.more);
   });
 
   it('loses no destination to the sheet — tabs and sheet together are the whole rail', () => {
     const fixture = configure(signedInSession(), { isAdmin: signal(true) });
 
-    const railLabels = labelsIn(fixture, `#site-nav-rail [id^="${SiteNavIdPrefixes.railLabel}"]`);
-    const tabLabels = labelsIn(fixture, `#site-nav-tabbar [id^="${SiteNavIdPrefixes.tabLabel}"]:not(#nav-tab-label-more)`);
-    const sheetLabels = labelsIn(fixture, `#nav-sheet [id^="${SiteNavIdPrefixes.sheetLink}"]`);
+    const railLabels = labelsIn(fixture, `#site-nav-rail [id^="${SITE_NAV_ID_PREFIXES.railLabel}"]`);
+    const tabLabels = labelsIn(fixture, `#site-nav-tabbar [id^="${SITE_NAV_ID_PREFIXES.tabLabel}"]:not(#nav-tab-label-more)`);
+    const sheetLabels = labelsIn(fixture, `#nav-sheet [id^="${SITE_NAV_ID_PREFIXES.sheetLink}"]`);
 
     expect([...tabLabels, ...sheetLabels].sort()).toEqual([...railLabels].sort());
   });
@@ -139,47 +139,47 @@ describe('SiteNavComponent — signed in', () => {
   it('reaches Consoles & Storage, which no nav offered before', () => {
     const fixture = configure(signedInSession());
 
-    expect(textOf(fixture, '#nav-sheet')).toContain(PageTitles.consoles);
+    expect(textOf(fixture, '#nav-sheet')).toContain(PAGE_TITLES.consoles);
   });
 
   it('does not show Enrichment Runs to a non-admin', () => {
     const fixture = configure(signedInSession(), { isAdmin: signal(false) });
 
-    expect(textOf(fixture, '#site-nav-rail')).not.toContain(PageTitles.enrichmentRuns);
+    expect(textOf(fixture, '#site-nav-rail')).not.toContain(PAGE_TITLES.enrichmentRuns);
   });
 
   it('shows Enrichment Runs to an admin', () => {
     const fixture = configure(signedInSession(), { isAdmin: signal(true) });
 
-    expect(textOf(fixture, '#nav-sheet')).toContain(PageTitles.enrichmentRuns);
+    expect(textOf(fixture, '#nav-sheet')).toContain(PAGE_TITLES.enrichmentRuns);
   });
 
   it('keeps Enrichment Runs out of the tab bar, which is reserved for the four everyone has', () => {
     const fixture = configure(signedInSession(), { isAdmin: signal(true) });
 
-    expect(textOf(fixture, '#site-nav-tabbar')).not.toContain(PageTitles.enrichmentRuns);
+    expect(textOf(fixture, '#site-nav-tabbar')).not.toContain(PAGE_TITLES.enrichmentRuns);
   });
 
   it('keeps the tab bar the same width across an isAdmin false -> true transition', () => {
     const isAdmin = signal(false);
     const fixture = configure(signedInSession(), { isAdmin });
-    const tabsBeforePromotion = labelsIn(fixture, `#site-nav-tabbar [id^="${SiteNavIdPrefixes.tabLabel}"]`).length;
+    const tabsBeforePromotion = labelsIn(fixture, `#site-nav-tabbar [id^="${SITE_NAV_ID_PREFIXES.tabLabel}"]`).length;
 
     isAdmin.set(true);
     fixture.detectChanges();
 
-    expect(labelsIn(fixture, `#site-nav-tabbar [id^="${SiteNavIdPrefixes.tabLabel}"]`)).toHaveLength(tabsBeforePromotion);
+    expect(labelsIn(fixture, `#site-nav-tabbar [id^="${SITE_NAV_ID_PREFIXES.tabLabel}"]`)).toHaveLength(tabsBeforePromotion);
   });
 
   it('marks the active route with routerLinkActive', async () => {
     const fixture = configure(signedInSession());
-    await TestBed.inject(Router).navigateByUrl(AppUrls.catalog);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.catalog);
     fixture.detectChanges();
 
-    const catalogIndex = PRIMARY_NAV_LINKS.findIndex((link) => link.path === AppUrls.catalog);
-    const catalogLink = (fixture.nativeElement as HTMLElement).querySelector(`#${SiteNavIdPrefixes.railLink}${catalogIndex}`);
+    const catalogIndex = PRIMARY_NAV_LINKS.findIndex((link) => link.path === APP_URLS.catalog);
+    const catalogLink = (fixture.nativeElement as HTMLElement).querySelector(`#${SITE_NAV_ID_PREFIXES.railLink}${catalogIndex}`);
 
-    expect(catalogLink?.getAttribute('aria-current')).toBe(AriaCurrentValues.page);
+    expect(catalogLink?.getAttribute('aria-current')).toBe(ARIA_CURRENT_VALUES.page);
   });
 
   it.each(PRIMARY_NAV_LINKS.map((link, index) => [link.label, index] as const))(
@@ -188,7 +188,7 @@ describe('SiteNavComponent — signed in', () => {
       const fixture = configure(signedInSession(), { isAdmin: signal(true) });
 
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector(`#${SiteNavIdPrefixes.railLink}${index}`)?.getAttribute('aria-label'),
+        (fixture.nativeElement as HTMLElement).querySelector(`#${SITE_NAV_ID_PREFIXES.railLink}${index}`)?.getAttribute('aria-label'),
       ).toBe(label);
     },
   );
@@ -224,7 +224,7 @@ describe('SiteNavComponent — signed in', () => {
     host.querySelector<HTMLButtonElement>('#nav-tab-more')?.click();
     fixture.detectChanges();
 
-    await TestBed.inject(Router).navigateByUrl(AppUrls.home);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.home);
     fixture.detectChanges();
 
     expect(host.querySelector<HTMLDialogElement>('#nav-sheet')?.open).toBe(true);
@@ -236,7 +236,7 @@ describe('SiteNavComponent — signed in', () => {
     host.querySelector<HTMLButtonElement>('#nav-tab-more')?.click();
     fixture.detectChanges();
 
-    await TestBed.inject(Router).navigateByUrl(AppUrls.catalog);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.catalog);
     fixture.detectChanges();
 
     expect(host.querySelector<HTMLDialogElement>('#nav-sheet')?.open).toBe(false);
@@ -246,7 +246,7 @@ describe('SiteNavComponent — signed in', () => {
     const fixture = configure(signedInSession(), { isAdmin: signal(true) });
 
     const httpMock = TestBed.inject(HttpTestingController);
-    expect(textOf(fixture, '#nav-sheet')).toContain(PageTitles.enrichmentRuns);
+    expect(textOf(fixture, '#nav-sheet')).toContain(PAGE_TITLES.enrichmentRuns);
     expect(httpMock.match(() => true)).toEqual([]);
   });
 

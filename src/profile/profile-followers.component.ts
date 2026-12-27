@@ -8,20 +8,22 @@ import { ResolvedFollowList } from './follow-list.resolver';
 import { BreadcrumbComponent, BreadcrumbItem } from '../app/shared/breadcrumb/breadcrumb.component';
 import { AvatarComponent } from '../shared/avatar/avatar.component';
 import { CatalogMetaDirective } from '../shared/primitives/typography';
-import { AppUrls, RouteDataKeys, RouteParams } from '../app/app-paths';
-import { MetaNames, RobotsDirectives } from '../shared/seo-contract';
+import { APP_URLS, ROUTE_DATA_KEYS, ROUTE_PARAMS } from '../app/app-paths';
+import { META_NAMES, ROBOTS_DIRECTIVES } from '../shared/seo-contract';
 import { FOLLOWERS_LOAD_ERROR, SIGNED_IN_USER_UNKNOWN_ERROR, UNLINKED_USER_NAME } from './profile.messages';
-import { PageTitles } from '../shared/page-title';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { PAGE_TITLES } from '../shared/page-title';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+
+const TEMPLATE_URL = './profile-followers.component.html';
 
 @Component({
   selector: 'app-profile-followers',
   imports: [RouterLink, DatePipe, BreadcrumbComponent, AvatarComponent, CardDirective, PageSectionDirective, CatalogMetaDirective],
-  templateUrl: './profile-followers.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileFollowersComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly unlinkedUserName = UNLINKED_USER_NAME;
 
   private readonly route = inject(ActivatedRoute);
@@ -33,20 +35,20 @@ export class ProfileFollowersComponent implements OnInit {
   protected readonly breadcrumbItems = signal<BreadcrumbItem[]>([]);
 
   ngOnInit(): void {
-    this.meta.updateTag({ name: MetaNames.robots, content: RobotsDirectives.noIndexNoFollow });
+    this.meta.updateTag({ name: META_NAMES.robots, content: ROBOTS_DIRECTIVES.noIndexNoFollow });
 
-    const routeSub = this.route.snapshot.paramMap.get(RouteParams.sub);
+    const routeSub = this.route.snapshot.paramMap.get(ROUTE_PARAMS.sub);
     this.breadcrumbItems.set([
-      { label: PageTitles.profile, link: routeSub ? [AppUrls.users, routeSub] : [AppUrls.profile] },
-      { label: PageTitles.followers },
+      { label: PAGE_TITLES.profile, link: routeSub ? [APP_URLS.users, routeSub] : [APP_URLS.profile] },
+      { label: PAGE_TITLES.followers },
     ]);
 
-    const resolved = this.route.snapshot.data[RouteDataKeys.followers] as ResolvedFollowList;
-    if (resolved.status === ResolvedStatuses.noUser) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.followers] as ResolvedFollowList;
+    if (resolved.status === RESOLVED_STATUSES.noUser) {
       this.loadError.set(SIGNED_IN_USER_UNKNOWN_ERROR);
       return;
     }
-    if (resolved.status === ResolvedStatuses.error) {
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.loadError.set(FOLLOWERS_LOAD_ERROR);
       return;
     }

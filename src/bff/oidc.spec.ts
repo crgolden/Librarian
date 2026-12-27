@@ -1,4 +1,4 @@
-import { BffSettingKeys, InvalidSettingError } from './settings';
+import { BFF_SETTING_KEYS, InvalidSettingError } from './settings';
 import { newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
 
 const AUTHORITY = newHttpsAddress();
@@ -9,12 +9,12 @@ vi.mock('openid-client', () => ({
   discovery: vi.fn(),
 }));
 
-const ENV_KEYS = [BffSettingKeys.OidcAuthority, BffSettingKeys.ClientId, BffSettingKeys.ClientSecret];
+const ENV_KEYS = [BFF_SETTING_KEYS.OidcAuthority, BFF_SETTING_KEYS.ClientId, BFF_SETTING_KEYS.ClientSecret];
 
 function setValidEnv(): void {
-  process.env[BffSettingKeys.OidcAuthority] = AUTHORITY;
-  process.env[BffSettingKeys.ClientId] = CLIENT_ID;
-  process.env[BffSettingKeys.ClientSecret] = CLIENT_SECRET;
+  process.env[BFF_SETTING_KEYS.OidcAuthority] = AUTHORITY;
+  process.env[BFF_SETTING_KEYS.ClientId] = CLIENT_ID;
+  process.env[BFF_SETTING_KEYS.ClientSecret] = CLIENT_SECRET;
 }
 
 function clearEnv(): void {
@@ -69,7 +69,7 @@ describe('getOidcConfig', () => {
     const first = await getOidcConfig();
     const second = await getOidcConfig();
 
-    expect(discoveryMock).toHaveBeenCalledTimes(1);
+    expect(discoveryMock).toHaveBeenCalledOnce();
     expect(second).toBe(first);
   });
 

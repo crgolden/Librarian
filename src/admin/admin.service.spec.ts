@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpStatusCode, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AdminService, ADMIN_CLAIM_TYPE } from './admin.service';
+import { AdminService } from './admin.service';
 import { AuthService } from '../auth/auth.service';
-import { CuratorApi } from '../curator/curator-api';
-import { ADMIN_CLAIM_VALUE, BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
+import { CURATOR_API } from '../curator/curator-api';
+import { ADMIN_CLAIM_VALUE, BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
 import { newId } from '@crgolden/modules/testing';
 
 const SUB = newId();
@@ -31,26 +31,26 @@ describe('AdminService', () => {
     const { service, httpMock } = configure();
 
     expect(service.isAdmin()).toBe(false);
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
   });
 
   it('derives isAdmin from the session claim, with no request of its own', () => {
     const { service, httpMock, auth } = configure();
 
     signIn(auth, httpMock, [
-      { type: ClaimTypes.sub, value: SUB },
-      { type: ADMIN_CLAIM_TYPE, value: ADMIN_CLAIM_VALUE },
+      { type: CLAIM_TYPES.sub, value: SUB },
+      { type: CLAIM_TYPES.admin, value: ADMIN_CLAIM_VALUE },
     ]);
 
     expect(service.isAdmin()).toBe(true);
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
     httpMock.verify();
   });
 
   it('reports isAdmin false for a signed-in user whose session carries no admin claim', () => {
     const { service, httpMock, auth } = configure();
 
-    signIn(auth, httpMock, [{ type: ClaimTypes.sub, value: SUB }]);
+    signIn(auth, httpMock, [{ type: CLAIM_TYPES.sub, value: SUB }]);
 
     expect(service.isAdmin()).toBe(false);
     httpMock.verify();
@@ -60,8 +60,8 @@ describe('AdminService', () => {
     const { service, httpMock, auth } = configure();
 
     signIn(auth, httpMock, [
-      { type: ClaimTypes.sub, value: SUB },
-      { type: ADMIN_CLAIM_TYPE, value: String(false) },
+      { type: CLAIM_TYPES.sub, value: SUB },
+      { type: CLAIM_TYPES.admin, value: String(false) },
     ]);
 
     expect(service.isAdmin()).toBe(false);
@@ -72,8 +72,8 @@ describe('AdminService', () => {
     const { service, httpMock, auth } = configure();
 
     signIn(auth, httpMock, [
-      { type: ClaimTypes.sub, value: SUB },
-      { type: ADMIN_CLAIM_TYPE, value: ADMIN_CLAIM_VALUE.toUpperCase() },
+      { type: CLAIM_TYPES.sub, value: SUB },
+      { type: CLAIM_TYPES.admin, value: ADMIN_CLAIM_VALUE.toUpperCase() },
     ]);
 
     expect(service.isAdmin()).toBe(true);
@@ -85,12 +85,12 @@ describe('AdminService', () => {
 
     expect(service.isAdmin()).toBe(false);
     signIn(auth, httpMock, [
-      { type: ClaimTypes.sub, value: SUB },
-      { type: ADMIN_CLAIM_TYPE, value: ADMIN_CLAIM_VALUE },
+      { type: CLAIM_TYPES.sub, value: SUB },
+      { type: CLAIM_TYPES.admin, value: ADMIN_CLAIM_VALUE },
     ]);
 
     expect(service.isAdmin()).toBe(true);
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
     httpMock.verify();
   });
 

@@ -587,7 +587,7 @@ where it is used.
   all**, but `0` is a real value and must render, so guards test `!== null`, never truthiness. Tiles that
   navigate are `<a>` elements and carry their own `aria-label`, because the visible label and figure read
   as two separate nodes. That name opens with the visible caption and then the figure
-  (`statTileAccessibleName`, one `StatTileCaptions` entry feeding both), because WCAG 2.5.3 Label in Name
+  (`statTileAccessibleName`, one `STAT_TILE_CAPTIONS` entry feeding both), because WCAG 2.5.3 Label in Name
   fails a name that does not contain the visible text in order; axe checks it as
   `label-content-name-mismatch`, so a name such as `1 follower` under a `Followers` caption fails the
   page scan. axe joins the tile's text nodes with no separator and Angular drops the whitespace-only

@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { SourceRepositories } from '../shared/source-repositories';
+import { SOURCE_REPOSITORIES } from '../shared/source-repositories';
 import { PRIVACY_CONTACT_EMAIL } from '../shared/contact';
-import { AppUrls } from '../app/app-paths';
+import { APP_URLS } from '../app/app-paths';
 import { PrivacyComponent } from './privacy.component';
 
 describe('PrivacyComponent', () => {
@@ -19,8 +19,8 @@ describe('PrivacyComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     const ids = Array.from(compiled.querySelectorAll('h2')).map((heading) => heading.id);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(ids).not.toContain('');
+    expect(ids).not.toHaveLength(0);
+    expect(ids.every((id) => id.length > 0)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -30,8 +30,8 @@ describe('PrivacyComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     const links = Array.from(compiled.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(links).toContain(SourceRepositories.librarian);
-    expect(links).toContain(SourceRepositories.curator);
+    expect(links).toContain(SOURCE_REPOSITORIES.librarian);
+    expect(links).toContain(SOURCE_REPOSITORIES.curator);
   });
 
   it('opens every external link in a new tab without leaking the opener', () => {
@@ -40,7 +40,7 @@ describe('PrivacyComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     const external = Array.from(compiled.querySelectorAll('a[href^="http"]'));
-    expect(external.length).toBeGreaterThan(0);
+    expect(external).not.toHaveLength(0);
     expect(external.map((a) => a.getAttribute('target'))).not.toContain(null);
     expect(external.map((a) => a.getAttribute('rel'))).not.toContain(null);
   });
@@ -50,7 +50,7 @@ describe('PrivacyComponent', () => {
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
-    expect(compiled.querySelector('#privacy-faq-link')?.getAttribute('href')).toBe(AppUrls.faq);
+    expect(compiled.querySelector('#privacy-faq-link')?.getAttribute('href')).toBe(APP_URLS.faq);
   });
 
   it('shows the privacy contact address', () => {

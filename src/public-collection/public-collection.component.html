@@ -44,9 +44,11 @@
             }
             <span appCatalogTitle [attr.id]="'public-collection-title-' + $index" [attr.data-game-id]="item.game_id">{{ item.title }}</span>
             @if (item.genre) {
-              <span appSpineLabel>{{ item.genre }}</span>
+              <span appSpineLabel [attr.id]="'public-collection-genre-' + $index">{{ item.genre }}</span>
             }
-            <span appCatalogMeta>{{ item.franchise }} &middot; {{ item.aaa_tier }}</span>
+            @if (metaLine(item); as meta) {
+              <span appCatalogMeta [attr.id]="'public-collection-meta-' + $index">{{ meta }}</span>
+            }
             @if (!item.owner_has_access) {
               <span class="text-meta text-text-muted">No longer in the owner's library</span>
             }

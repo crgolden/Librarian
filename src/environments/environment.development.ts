@@ -1,6 +1,6 @@
 import { LOCAL_HOST } from '../shared/local-host';
 
-export const environment = {
+export const ENVIRONMENT = {
   production: false,
   allowedHosts: [LOCAL_HOST],
   followListPageSize: 50,

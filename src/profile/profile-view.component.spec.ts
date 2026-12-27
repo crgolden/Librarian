@@ -7,9 +7,9 @@ import { AuthService } from '../auth/auth.service';
 import { ProfileViewComponent } from './profile-view.component';
 import { ResolvedProfile } from './profile.resolver';
 import { PsnPreferencesResponse, PublicProfileResponse } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
-import { BffPaths } from '../shared/bff-contract';
-import { AppUrls, RouteDataKeys, RouteParams, userCollectionsUrl, userLibraryUrl } from '../app/app-paths';
+import { CURATOR_API } from '../curator/curator-api';
+import { BFF_PATHS } from '../shared/bff-contract';
+import { APP_URLS, ROUTE_DATA_KEYS, ROUTE_PARAMS, userCollectionsUrl, userLibraryUrl } from '../app/app-paths';
 import {
   FOLLOW_USER_ERROR,
   FRIEND_REQUEST_ERROR,
@@ -18,12 +18,16 @@ import {
   SIGNED_IN_USER_UNKNOWN_ERROR,
   TROPHIES_OFF_NOTICE,
   UNLINKED_USER_NAME,
-  StatTileCaptions,
+  STAT_TILE_CAPTIONS,
 } from './profile.messages';
-import { HtmlLinkTargets, LinkRelTokens } from '../testing/html-constants';
-import { HttpMethods } from '../bff/http-headers';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { HTML_LINK_TARGETS, LINK_REL_TOKENS } from '../testing/html-constants';
+import { HTTP_METHODS } from '../bff/http-headers';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newCount, newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
+
+const NO_FOLLOWERS = 0;
+
+const NO_TITLES = 0;
 
 const OTHER_SUB = newId();
 const OWN_SUB = newId();
@@ -35,8 +39,8 @@ const FOLLOWING_COUNT = newCount();
 function activatedRoute(sub: string | null, resolved: ResolvedProfile): ActivatedRoute {
   return {
     snapshot: {
-      paramMap: convertToParamMap(sub !== null ? { [RouteParams.sub]: sub } : {}),
-      data: { [RouteDataKeys.profile]: resolved },
+      paramMap: convertToParamMap(sub !== null ? { [ROUTE_PARAMS.sub]: sub } : {}),
+      data: { [ROUTE_DATA_KEYS.profile]: resolved },
     },
   } as unknown as ActivatedRoute;
 }
@@ -48,8 +52,8 @@ function profile(overrides: Partial<PublicProfileResponse> = {}): PublicProfileR
     is_public: false,
     viewer_is_owner: false,
     viewer_is_following: false,
-    follower_count: 0,
-    following_count: 0,
+    follower_count: NO_FOLLOWERS,
+    following_count: NO_FOLLOWERS,
     library_visible: false,
     collections_visible: false,
     trophies: null,
@@ -110,7 +114,7 @@ describe('ProfileViewComponent', () => {
     response: PublicProfileResponse,
     prefs: PsnPreferencesResponse | null = null,
   ): ComponentFixture<ProfileViewComponent> {
-    configure(routeSub, { status: ResolvedStatuses.ok, profile: response, viewerPreferences: prefs });
+    configure(routeSub, { status: RESOLVED_STATUSES.ok, profile: response, viewerPreferences: prefs });
     const fixture = TestBed.createComponent(ProfileViewComponent);
     fixture.detectChanges();
     return fixture;
@@ -124,8 +128,8 @@ describe('ProfileViewComponent', () => {
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('button')).toBeNull();
-    expect(compiled.querySelector(`a[href="${AppUrls.library}"]`)).not.toBeNull();
-    expect(compiled.querySelector(`a[href="${AppUrls.collections}"]`)).not.toBeNull();
+    expect(compiled.querySelector(`a[href="${APP_URLS.library}"]`)).not.toBeNull();
+    expect(compiled.querySelector(`a[href="${APP_URLS.collections}"]`)).not.toBeNull();
     httpMock.expectNone(() => true);
   });
 
@@ -133,7 +137,7 @@ describe('ProfileViewComponent', () => {
     const fixture = createAndLoad(OTHER_SUB, profile({ sub: OTHER_SUB }));
 
     const image = (fixture.nativeElement as HTMLElement).querySelector('#profile-avatar img');
-    expect(image?.getAttribute('src')).toBe(BffPaths.avatar(OTHER_SUB));
+    expect(image?.getAttribute('src')).toBe(BFF_PATHS.avatar(OTHER_SUB));
   });
 
   function createWithPictureClaim(
@@ -141,7 +145,7 @@ describe('ProfileViewComponent', () => {
     response: PublicProfileResponse,
     picture: string | null,
   ): ComponentFixture<ProfileViewComponent> {
-    configure(routeSub, { status: ResolvedStatuses.ok, profile: response, viewerPreferences: null }, picture);
+    configure(routeSub, { status: RESOLVED_STATUSES.ok, profile: response, viewerPreferences: null }, picture);
     const fixture = TestBed.createComponent(ProfileViewComponent);
     fixture.detectChanges();
     return fixture;
@@ -172,7 +176,7 @@ describe('ProfileViewComponent', () => {
     expect(
       image?.getAttribute('src'),
       'a viewer holding a picture claim must not have it painted onto someone else’s profile',
-    ).toBe(BffPaths.avatar(OTHER_SUB));
+    ).toBe(BFF_PATHS.avatar(OTHER_SUB));
   });
 
   it('falls back to the BFF on your own profile when the account carries no picture claim', () => {
@@ -180,7 +184,7 @@ describe('ProfileViewComponent', () => {
 
     const image = (fixture.nativeElement as HTMLElement).querySelector('#profile-avatar img');
 
-    expect(image?.getAttribute('src')).toBe(BffPaths.avatar(OWN_SUB));
+    expect(image?.getAttribute('src')).toBe(BFF_PATHS.avatar(OWN_SUB));
   });
 
   it('shows UNLINKED_USER_NAME when psn_account_id is null', () => {
@@ -214,8 +218,8 @@ describe('ProfileViewComponent', () => {
     const compiled: HTMLElement = fixture.nativeElement;
     const followersCaption = compiled.querySelector('#profile-stat-followers-caption')?.textContent?.trim();
     const followingCaption = compiled.querySelector('#profile-stat-following-caption')?.textContent?.trim();
-    expect(followersCaption).toBe(StatTileCaptions.followers);
-    expect(followingCaption).toBe(StatTileCaptions.following);
+    expect(followersCaption).toBe(STAT_TILE_CAPTIONS.followers);
+    expect(followingCaption).toBe(STAT_TILE_CAPTIONS.following);
     expect(compiled.querySelector('[data-stat="followers"]')?.getAttribute('aria-label')).toBe(`${followersCaption} ${FOLLOWER_COUNT}`);
     expect(compiled.querySelector('[data-stat="following"]')?.getAttribute('aria-label')).toBe(`${followingCaption} ${FOLLOWING_COUNT}`);
   });
@@ -233,12 +237,12 @@ describe('ProfileViewComponent', () => {
   it('renders a zero count rather than hiding the tile', () => {
     const fixture = createAndLoad(
       OWN_SUB,
-      profile({ viewer_is_owner: true, library_count: 0, collections_count: 0 }),
+      profile({ viewer_is_owner: true, library_count: NO_TITLES, collections_count: NO_TITLES }),
     );
 
     const compiled: HTMLElement = fixture.nativeElement;
-    expect(statValue(compiled, '#profile-stat-library')).toBe('0');
-    expect(statValue(compiled, '#profile-stat-collections')).toBe('0');
+    expect(statValue(compiled, '#profile-stat-library')).toBe(String(NO_TITLES));
+    expect(statValue(compiled, '#profile-stat-collections')).toBe(String(NO_TITLES));
   });
 
   it('omits the count tiles entirely when the counts are not permitted', () => {
@@ -268,14 +272,14 @@ describe('ProfileViewComponent', () => {
     expect(anchors[0]?.textContent?.trim()).toBe(links[0].display_name);
     expect(anchors[1]?.getAttribute('href')).toBe(links[1].url);
     const externalLinkRel = [
-      LinkRelTokens.noopener,
-      LinkRelTokens.noreferrer,
-      LinkRelTokens.nofollow,
-      LinkRelTokens.ugc,
+      LINK_REL_TOKENS.noopener,
+      LINK_REL_TOKENS.noreferrer,
+      LINK_REL_TOKENS.nofollow,
+      LINK_REL_TOKENS.ugc,
     ].join(' ');
     expect(Array.from(anchors).map((anchor) => anchor.getAttribute('rel'))).toEqual(links.map(() => externalLinkRel));
     expect(Array.from(anchors).map((anchor) => anchor.getAttribute('target'))).toEqual(
-      links.map(() => HtmlLinkTargets.blank),
+      links.map(() => HTML_LINK_TARGETS.blank),
     );
   });
 
@@ -351,7 +355,7 @@ describe('ProfileViewComponent', () => {
     const tile = compiled.querySelector('[data-stat="trophies-off"]');
     expect(tile).not.toBeNull();
     expect(tile?.textContent).toContain(TROPHIES_OFF_NOTICE);
-    expect(tile?.querySelector(`a[href="${AppUrls.account}"]`)).not.toBeNull();
+    expect(tile?.querySelector(`a[href="${APP_URLS.account}"]`)).not.toBeNull();
   });
 
   it('says nothing about why trophies are blank when the flag is false', () => {
@@ -381,8 +385,8 @@ describe('ProfileViewComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#profile-follow-toggle')?.click();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.usersBySubFollow(OTHER_SUB));
-    expect(req.request.method).toBe(HttpMethods.post);
+    const req = httpMock.expectOne(CURATOR_API.usersBySubFollow(OTHER_SUB));
+    expect(req.request.method).toBe(HTTP_METHODS.post);
     req.flush(null, { status: HttpStatusCode.NoContent, statusText: HttpStatusCode[HttpStatusCode.NoContent] });
     fixture.detectChanges();
 
@@ -397,8 +401,8 @@ describe('ProfileViewComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#profile-follow-toggle')?.click();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.usersBySubFollow(OTHER_SUB));
-    expect(req.request.method).toBe(HttpMethods.delete);
+    const req = httpMock.expectOne(CURATOR_API.usersBySubFollow(OTHER_SUB));
+    expect(req.request.method).toBe(HTTP_METHODS.delete);
     req.flush(null, { status: HttpStatusCode.NoContent, statusText: HttpStatusCode[HttpStatusCode.NoContent] });
     fixture.detectChanges();
 
@@ -412,7 +416,7 @@ describe('ProfileViewComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#profile-follow-toggle')?.click();
     fixture.detectChanges();
 
-    httpMock.expectOne(CuratorApi.usersBySubFollow(OTHER_SUB)).flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
+    httpMock.expectOne(CURATOR_API.usersBySubFollow(OTHER_SUB)).flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
     fixture.detectChanges();
 
     expect(compiled.textContent).toContain(FOLLOW_USER_ERROR);
@@ -455,14 +459,14 @@ describe('ProfileViewComponent', () => {
 
     compiled.querySelector<HTMLButtonElement>('#profile-add-psn-friend')?.click();
     fixture.detectChanges();
-    httpMock.expectNone((r) => r.url.startsWith(CuratorApi.meFriendRequests));
+    httpMock.expectNone((r) => r.url.startsWith(CURATOR_API.meFriendRequests));
     expect(compiled.querySelector('#profile-add-psn-friend-confirm')).not.toBeNull();
 
     compiled.querySelector<HTMLButtonElement>('#profile-add-psn-friend-confirm')?.click();
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(CuratorApi.meFriendRequestsByOnlineId(ONLINE_ID));
-    expect(req.request.method).toBe(HttpMethods.post);
+    const req = httpMock.expectOne(CURATOR_API.meFriendRequestsByOnlineId(ONLINE_ID));
+    expect(req.request.method).toBe(HTTP_METHODS.post);
     req.flush(null, { status: HttpStatusCode.NoContent, statusText: HttpStatusCode[HttpStatusCode.NoContent] });
     fixture.detectChanges();
 
@@ -479,7 +483,7 @@ describe('ProfileViewComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#profile-add-psn-friend-cancel')?.click();
     fixture.detectChanges();
 
-    httpMock.expectNone((r) => r.url.startsWith(CuratorApi.meFriendRequests));
+    httpMock.expectNone((r) => r.url.startsWith(CURATOR_API.meFriendRequests));
     expect(compiled.querySelector('#profile-add-psn-friend')).not.toBeNull();
   });
 
@@ -492,7 +496,7 @@ describe('ProfileViewComponent', () => {
     compiled.querySelector<HTMLButtonElement>('#profile-add-psn-friend-confirm')?.click();
     fixture.detectChanges();
     httpMock
-      .expectOne(CuratorApi.meFriendRequestsByOnlineId(ONLINE_ID))
+      .expectOne(CURATOR_API.meFriendRequestsByOnlineId(ONLINE_ID))
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
     fixture.detectChanges();
 
@@ -501,7 +505,7 @@ describe('ProfileViewComponent', () => {
   });
 
   it('shows an error message when the resolver could not load the profile', () => {
-    configure(OTHER_SUB, { status: ResolvedStatuses.error });
+    configure(OTHER_SUB, { status: RESOLVED_STATUSES.error });
     const fixture = TestBed.createComponent(ProfileViewComponent);
     fixture.detectChanges();
 
@@ -509,7 +513,7 @@ describe('ProfileViewComponent', () => {
   });
 
   it('shows an error message when nobody is signed in and no :sub was given', () => {
-    configure(null, { status: ResolvedStatuses.noUser });
+    configure(null, { status: RESOLVED_STATUSES.noUser });
     const fixture = TestBed.createComponent(ProfileViewComponent);
     fixture.detectChanges();
 

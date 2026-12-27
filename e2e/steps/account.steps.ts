@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { lowercaseToken, newText } from '@crgolden/modules/testing';
-import { DEFAULT_E2E_SUB, newFutureInstant, newTrophySummary } from '../fixtures.js';
-import { AppUrls } from '../../src/app/app-paths';
-import { CuratorApi } from '../../src/curator/curator-api';
+import { E2E_CONTRACT, newFutureInstant, newTrophySummary } from '../fixtures.js';
+import { APP_URLS } from '../../src/app/app-paths';
+import { CURATOR_API } from '../../src/curator/curator-api';
 import { ACTION_HISTORY_FILE_NAME, NPSSO_LENGTH } from '../../src/psn/psn-settings.messages';
-import { AccountActionOutcomes, RefreshCadences } from '../../src/curator/curator.models';
-import { AccountActions } from '../mocks/curator-constants';
+import { ACCOUNT_ACTION_OUTCOMES, REFRESH_CADENCES } from '../../src/curator/curator.models';
+import { ACCOUNT_ACTIONS } from '../mocks/curator-constants';
 import { waitForDownload } from '../playwright-events';
-import { HttpMethods } from '../../src/bff/http-headers';
+import { HTTP_METHODS } from '../../src/bff/http-headers';
 import { Given, Then, When } from './fixtures.js';
 
 const VALID_NPSSO = lowercaseToken(NPSSO_LENGTH);
@@ -27,13 +27,13 @@ function actionsOf(entries: Locator): Promise<(string | null)[]> {
 }
 
 async function linkWithToken(page: Page): Promise<void> {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#npsso').fill(VALID_NPSSO);
   await page.locator('#psn-link-submit').click();
 }
 
 Given('my refresh schedule runs daily', async ({ store }) => {
-  await store.seedUserRefreshSchedule(DEFAULT_E2E_SUB, { cadence: RefreshCadences.daily, next_run_at: newFutureInstant() });
+  await store.seedUserRefreshSchedule(E2E_CONTRACT.defaultSub, { cadence: REFRESH_CADENCES.daily, next_run_at: newFutureInstant() });
 });
 
 Given('my PlayStation account is linked without a refresh token', async ({ store }) => {
@@ -50,7 +50,7 @@ Given('I have linked and then unlinked my PlayStation account', async ({ page })
 Given('my PlayStation account is linked and has a trophy summary', async ({ store, ctx }) => {
   await store.seedPsnLink();
   const trophySummary = newTrophySummary();
-  await store.seedUserPsnProfile(DEFAULT_E2E_SUB, { trophy_summary: trophySummary });
+  await store.seedUserPsnProfile(E2E_CONTRACT.defaultSub, { trophy_summary: trophySummary });
   ctx.trophyLevel = trophySummary.level;
   ctx.platinumCount = trophySummary.earned.platinum;
 });
@@ -59,25 +59,25 @@ Given('my PlayStation account is linked and shares my identity', async ({ store,
   await store.seedPsnLink();
   await store.seedPsnPreferences({ harvest_identity: true });
   ctx.onlineId = newText();
-  await store.seedUserPsnProfile(DEFAULT_E2E_SUB, { online_id: ctx.onlineId });
+  await store.seedUserPsnProfile(E2E_CONTRACT.defaultSub, { online_id: ctx.onlineId });
 });
 
 Given('my account shares my identity, allows friend requests and has received one', async ({ store, ctx }) => {
   await store.seedPsnLink();
   await store.seedPsnPreferences({ harvest_identity: true, allow_friend_writes: true });
   ctx.onlineId = randomUUID();
-  await store.seedUserFriendRequests(DEFAULT_E2E_SUB, [{ online_id: ctx.onlineId, account_id: randomUUID() }]);
+  await store.seedUserFriendRequests(E2E_CONTRACT.defaultSub, [{ online_id: ctx.onlineId, account_id: randomUUID() }]);
 });
 
 Given('my PlayStation account is linked and has received a friend request', async ({ store }) => {
   await store.seedPsnLink();
-  await store.seedUserFriendRequests(DEFAULT_E2E_SUB, [{ online_id: newText(), account_id: randomUUID() }]);
+  await store.seedUserFriendRequests(E2E_CONTRACT.defaultSub, [{ online_id: newText(), account_id: randomUUID() }]);
 });
 
 Given('my account shares my identity, does not allow friend requests and has received one', async ({ store }) => {
   await store.seedPsnLink();
   await store.seedPsnPreferences({ harvest_identity: true, allow_friend_writes: false });
-  await store.seedUserFriendRequests(DEFAULT_E2E_SUB, [{ online_id: newText(), account_id: randomUUID() }]);
+  await store.seedUserFriendRequests(E2E_CONTRACT.defaultSub, [{ online_id: newText(), account_id: randomUUID() }]);
 });
 
 Given('my PlayStation account is linked and has an OpenCritic key set', async ({ store }) => {
@@ -86,11 +86,11 @@ Given('my PlayStation account is linked and has an OpenCritic key set', async ({
 });
 
 When('I open my old PlayStation settings bookmark', async ({ page }) => {
-  await page.goto(AppUrls.psn);
+  await page.goto(APP_URLS.psn);
 });
 
 When('I unlink my PlayStation account and reload', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#psn-enrichment-keys-card')).toBeVisible();
   await page.locator('#psn-unlink').click();
   await expect(page.locator('#psn-link-submit')).toBeVisible();
@@ -102,17 +102,17 @@ When('I link my PlayStation account with a sign-in token', async ({ page }) => {
 });
 
 When('I unlink my PlayStation account', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-unlink').click();
 });
 
 When('I open my account history', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-action-history-load').click();
 });
 
 When('I open my account history and download it', async ({ page, ctx }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-action-history-load').click();
   const [download] = await Promise.all([waitForDownload(page), page.locator('#psn-action-history-download').click()]);
   ctx.downloadedFileName = download.suggestedFilename();
@@ -120,23 +120,23 @@ When('I open my account history and download it', async ({ page, ctx }) => {
 
 function preferencesSaved(page: Page): Promise<unknown> {
   return page.waitForResponse(
-    (response) => response.request().method() === HttpMethods.put && new URL(response.url()).pathname === CuratorApi.mePsnPreferences,
+    (response) => response.request().method() === HTTP_METHODS.put && new URL(response.url()).pathname === CURATOR_API.mePsnPreferences,
   );
 }
 
 When('I ask to delete my data', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-delete-request').click();
 });
 
 Given('I have asked to delete my data', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-delete-request').click();
   await expect(page.locator('#psn-delete-confirm-prompt')).toBeVisible();
 });
 
 Given('I have turned trophy sharing on', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   const saved = preferencesSaved(page);
   await page.locator('#pref-trophies').check();
   await saved;
@@ -144,12 +144,12 @@ Given('I have turned trophy sharing on', async ({ page }) => {
 });
 
 Given('I am looking at my identity card', async ({ page, ctx }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#psn-card-identity')).toHaveAttribute('data-online-id', ctx.onlineId);
 });
 
 Given('I have turned identity sharing off', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#psn-card-identity')).toBeVisible();
   const saved = preferencesSaved(page);
   await page.locator('#pref-identity').uncheck();
@@ -158,7 +158,7 @@ Given('I have turned identity sharing off', async ({ page }) => {
 });
 
 Given('I am looking at a friend request', async ({ page, ctx }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#friend-request-0')).toHaveAttribute('data-online-id', ctx.onlineId);
 });
 
@@ -167,13 +167,13 @@ When('I confirm the deletion', async ({ page }) => {
 });
 
 When('I ask to delete my data and back out', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-delete-request').click();
   await page.locator('#psn-delete-cancel').click();
 });
 
 When('I turn trophy sharing on', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#pref-trophies').check();
 });
 
@@ -182,7 +182,7 @@ When('I reload my account', async ({ page }) => {
 });
 
 When('I allow friend requests to be sent and reload my account', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#pref-friend-writes')).not.toBeChecked();
   await expect(page.locator('#pref-chat-writes')).not.toBeChecked();
   await page.locator('#pref-friend-writes').check();
@@ -190,7 +190,7 @@ When('I allow friend requests to be sent and reload my account', async ({ page }
 });
 
 When('I allow chat messages to be sent', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#pref-chat-writes').check();
 });
 
@@ -203,7 +203,7 @@ When('I accept it', async ({ page }) => {
 });
 
 When('I save a RAWG key and reload my account', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#rawg-key').fill(newText());
   await page.locator('#psn-rawg-key-save').click();
   await expect(page.locator('#psn-rawg-key-remove')).toBeVisible();
@@ -213,29 +213,29 @@ When('I save a RAWG key and reload my account', async ({ page }) => {
 
 When('I save a RAWG key', async ({ page, ctx }) => {
   ctx.savedKey = randomUUID();
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#rawg-key').fill(ctx.savedKey);
   await page.locator('#psn-rawg-key-save').click();
 });
 
 When('I remove my OpenCritic key', async ({ page }) => {
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await expect(page.locator('#psn-opencritic-key-remove')).toBeVisible();
   await page.locator('#psn-opencritic-key-remove').click();
 });
 
 When('I save an empty RAWG key', async ({ page, ctx }) => {
   page.on('request', (request) => {
-    if (request.method() !== HttpMethods.get && new URL(request.url()).pathname === CuratorApi.meEnrichmentKeysRawg) {
+    if (request.method() !== HTTP_METHODS.get && new URL(request.url()).pathname === CURATOR_API.meEnrichmentKeysRawg) {
       ctx.curatorRequests.push(request.method());
     }
   });
-  await page.goto(AppUrls.account);
+  await page.goto(APP_URLS.account);
   await page.locator('#psn-rawg-key-save').click();
 });
 
 Then('I am on my account page', async ({ page }) => {
-  await page.waitForURL(`**${AppUrls.account}`);
+  await page.waitForURL(`**${APP_URLS.account}`);
   await expect(page.locator('#psn-schedule-card')).toBeVisible();
 });
 
@@ -287,8 +287,8 @@ Then('I am told there is no history yet', async ({ page }) => {
 
 Then('it lists the link and the unlink, and the latest completed', async ({ page }) => {
   const entries = page.locator('#psn-action-history-list [id^="psn-action-history-entry-"]');
-  await expect.poll(() => actionsOf(entries)).toEqual(expect.arrayContaining([AccountActions.linkRequested, AccountActions.unlinked]));
-  await expect(page.locator('#psn-action-history-outcome-0')).toHaveAttribute('data-outcome', AccountActionOutcomes.completed);
+  await expect.poll(() => actionsOf(entries)).toEqual(expect.arrayContaining([ACCOUNT_ACTIONS.linkRequested, ACCOUNT_ACTIONS.unlinked]));
+  await expect(page.locator('#psn-action-history-outcome-0')).toHaveAttribute('data-outcome', ACCOUNT_ACTION_OUTCOMES.completed);
 });
 
 Then('I receive the history file', ({ ctx }) => {
@@ -389,7 +389,7 @@ Then('I am told every data-sharing preference is still off', async ({ page }) =>
 });
 
 Then('I am offered where to turn trophies on', async ({ page }) => {
-  await expect(page.locator('#psn-link-success-trophies a')).toHaveAttribute('href', `${AppUrls.account}#pref-trophies`);
+  await expect(page.locator('#psn-link-success-trophies a')).toHaveAttribute('href', `${APP_URLS.account}#pref-trophies`);
 });
 
 Then('I am offered to save a RAWG key and an OpenCritic key, and to remove neither', async ({ page }) => {

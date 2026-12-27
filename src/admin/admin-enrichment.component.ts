@@ -9,29 +9,29 @@ import {
 } from '@crgolden/modules/primitives';
 import { Subscription, interval, retry, switchMap, takeWhile } from 'rxjs';
 import { CuratorService } from '../curator/curator.service';
-import { EnrichmentPassSummary, EnrichmentRunStatusResponse, JobStatuses } from '../curator/curator.models';
+import { EnrichmentPassSummary, EnrichmentRunStatusResponse, JOB_STATUSES } from '../curator/curator.models';
 import { ResolvedEnrichmentRun } from './admin-enrichment.resolver';
-import { RouteDataKeys } from '../app/app-paths';
-import { LATEST_RUN_LOAD_ERROR, LOST_RUN_ERROR } from './admin-enrichment.messages';
-import { environment } from '../environments/environment';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { ProviderNames } from '../shared/provider-names';
+import { ROUTE_DATA_KEYS } from '../app/app-paths';
+import { LATEST_RUN_LOAD_ERROR, LOST_RUN_ERROR, RUN_START_ERROR } from './admin-enrichment.messages';
+import { ENVIRONMENT } from '../environments/environment';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { PROVIDER_NAMES } from '../shared/provider-names';
 import { CatalogMetaDirective } from '../shared/primitives/typography';
 
-const TERMINAL_STATUSES = new Set<string>([JobStatuses.succeeded, JobStatuses.failed, JobStatuses.cancelled]);
+const TERMINAL_STATUSES = new Set<string>([JOB_STATUSES.succeeded, JOB_STATUSES.failed, JOB_STATUSES.cancelled]);
 const KNOWN_STATUSES = new Set<string>([
-  JobStatuses.queued,
-  JobStatuses.running,
-  JobStatuses.succeeded,
-  JobStatuses.failed,
-  JobStatuses.cancelled,
+  JOB_STATUSES.queued,
+  JOB_STATUSES.running,
+  JOB_STATUSES.succeeded,
+  JOB_STATUSES.failed,
+  JOB_STATUSES.cancelled,
 ]);
 
 const PROCESSED_COUNT_KEY = 'enriched_count';
 const REMAINING_COUNT_KEY = 'remaining_count';
 const PROVIDER_GAIN_KEYS: readonly (readonly [key: string, label: string])[] = [
   ['rawg_enriched_count', 'RAWG'],
-  ['opencritic_enriched_count', ProviderNames.openCritic],
+  ['opencritic_enriched_count', PROVIDER_NAMES.openCritic],
   ['psn_enriched_count', 'PSN'],
 ];
 
@@ -69,6 +69,8 @@ export function readEnrichmentPassCounts(pass: EnrichmentPassSummary): Enrichmen
   };
 }
 
+const TEMPLATE_URL = './admin-enrichment.component.html';
+
 @Component({
   selector: 'app-admin-enrichment',
   imports: [
@@ -78,7 +80,7 @@ export function readEnrichmentPassCounts(pass: EnrichmentPassSummary): Enrichmen
     ButtonGhostDangerDirective,
     CatalogMetaDirective,
   ],
-  templateUrl: './admin-enrichment.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminEnrichmentComponent implements OnInit, OnDestroy {
@@ -86,7 +88,7 @@ export class AdminEnrichmentComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  protected readonly jobStatuses = JobStatuses;
+  protected readonly jobStatuses = JOB_STATUSES;
   protected readonly loadError = signal<string | null>(null);
   protected readonly run = signal<EnrichmentRunStatusResponse | null>(null);
 
@@ -97,12 +99,12 @@ export class AdminEnrichmentComponent implements OnInit, OnDestroy {
   private pollSubscription: Subscription | null = null;
 
   ngOnInit(): void {
-    const resolved = this.route.snapshot.data[RouteDataKeys.latestRun] as ResolvedEnrichmentRun;
-    if (resolved.status === ResolvedStatuses.error) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.latestRun] as ResolvedEnrichmentRun;
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.loadError.set(LATEST_RUN_LOAD_ERROR);
       return;
     }
-    if (resolved.status === ResolvedStatuses.ok) {
+    if (resolved.status === RESOLVED_STATUSES.ok) {
       this.run.set(resolved.run);
     }
   }
@@ -135,7 +137,7 @@ export class AdminEnrichmentComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.starting.set(false);
-        this.startError.set('Unable to start an enrichment run.');
+        this.startError.set(RUN_START_ERROR);
       },
     });
   }
@@ -146,12 +148,12 @@ export class AdminEnrichmentComponent implements OnInit, OnDestroy {
     }
 
     this.pollSubscription?.unsubscribe();
-    this.pollSubscription = interval(environment.adminEnrichmentPollIntervalMs)
+    this.pollSubscription = interval(ENVIRONMENT.adminEnrichmentPollIntervalMs)
       .pipe(
         switchMap(() => this.curator.getEnrichmentRunStatus(runId)),
         retry({
-          count: environment.adminEnrichmentPollErrorRetryCount,
-          delay: environment.adminEnrichmentPollErrorRetryDelayMs,
+          count: ENVIRONMENT.adminEnrichmentPollErrorRetryCount,
+          delay: ENVIRONMENT.adminEnrichmentPollErrorRetryDelayMs,
           resetOnSuccess: true,
         }),
         takeWhile((response) => !TERMINAL_STATUSES.has(response.status) && KNOWN_STATUSES.has(response.status), true),

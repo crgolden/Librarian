@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import sourceFiles from './source-files.json';
 
 const BROWSER_SPECS = 'src/**/*.browser.spec.ts';
 const BOTH_SCHEME_SPECS = 'src/**/*.schemes.browser.spec.ts';
@@ -12,12 +13,13 @@ export default defineConfig({
       provider: 'istanbul',
       reporter: ['lcov', 'text'],
       reportsDirectory: './coverage',
-      include: ['src/**/*.ts'],
+      include: sourceFiles.application,
       exclude: [
         'src/**/*.spec.ts',
         'src/test-setup.ts',
         'src/test-setup.browser.ts',
         'src/test-setup-resources.browser.ts',
+        'src/test-setup-resources.io.ts',
         'src/main.ts',
         'src/app/app.config.ts',
         'src/app/app.routes.ts',

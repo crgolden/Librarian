@@ -7,22 +7,28 @@ import { ConsolesPageData } from './consoles.resolver';
 import {
   CONSOLE_PLATFORM_OPTIONS,
   ConsoleDeviceLinkState,
-  ConsoleDeviceLinkStates,
-  ConsolePlatforms,
+  CONSOLE_DEVICE_LINK_STATES,
+  CONSOLE_PLATFORMS,
   ConsoleResponse,
   StorageDeviceResponse,
-  StorageKinds,
+  STORAGE_KINDS,
 } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
-import { AppUrls } from '../app/app-paths';
+import { CURATOR_API } from '../curator/curator-api';
+import { APP_URLS } from '../app/app-paths';
 import {
   CONSOLE_NAME_REQUIRED_ERROR,
   CONSOLE_PLATFORM_ERROR,
   DEVICE_CAPACITY_REQUIRED_ERROR,
   defaultCapacityNoteFor,
 } from './consoles.messages';
-import { HttpMethods } from '../bff/http-headers';
+import { HTTP_METHODS } from '../bff/http-headers';
 import { newCount, newId, newMemberOf, newText } from '@crgolden/modules/testing';
+
+const NO_BUFFER_GB = 0;
+
+const FILLED_FIRST = 0;
+
+const FILLED_NEXT = 1;
 
 const CONSOLE_ID = newId();
 const CONSOLE_NAME = newText();
@@ -46,13 +52,13 @@ function console_(overrides: Partial<ConsoleResponse> = {}): ConsoleResponse {
   return {
     console_id: CONSOLE_ID,
     name: CONSOLE_NAME,
-    platform: ConsolePlatforms.ps5,
+    platform: CONSOLE_PLATFORMS.ps5,
     raw_capacity_gb: CONSOLE_CAPACITY_GB,
     model: null,
-    update_buffer_gb: 0,
+    update_buffer_gb: NO_BUFFER_GB,
     effective_capacity_gb: CONSOLE_CAPACITY_GB,
     routing_genres: [],
-    fill_order: 0,
+    fill_order: FILLED_FIRST,
     capacity_is_default: false,
     device_link: null,
     ...overrides,
@@ -64,9 +70,9 @@ function device(overrides: Partial<StorageDeviceResponse> = {}): StorageDeviceRe
     device_id: DEVICE_ID,
     console_id: null,
     name: DEVICE_NAME,
-    kind: StorageKinds.m2,
+    kind: STORAGE_KINDS.m2,
     capacity_gb: DEVICE_CAPACITY_GB,
-    buffer_gb: 0,
+    buffer_gb: NO_BUFFER_GB,
     effective_capacity_gb: DEVICE_CAPACITY_GB,
     ...overrides,
   };
@@ -153,15 +159,15 @@ describe('ConsolesComponent', () => {
   });
 
   it('names a healthy device link and offers the page that manages it', () => {
-    const fixture = createAndLoad([console_({ device_link: { device_id: LINKED_DEVICE_ID, state: ConsoleDeviceLinkStates.linked } })], []);
+    const fixture = createAndLoad([console_({ device_link: { device_id: LINKED_DEVICE_ID, state: CONSOLE_DEVICE_LINK_STATES.linked } })], []);
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#console-device-link-0')?.textContent).toContain(DEVICE_LINK_LABELS.linked);
-    expect(compiled.querySelector('#console-device-link-account-0')?.getAttribute('href')).toBe(AppUrls.account);
+    expect(compiled.querySelector('#console-device-link-account-0')?.getAttribute('href')).toBe(APP_URLS.account);
   });
 
   it('reports a deactivated PSN device in words rather than as the raw state', () => {
-    const state: ConsoleDeviceLinkState = ConsoleDeviceLinkStates.deviceDeactivated;
+    const state: ConsoleDeviceLinkState = CONSOLE_DEVICE_LINK_STATES.deviceDeactivated;
     const fixture = createAndLoad([console_({ device_link: { device_id: LINKED_DEVICE_ID, state } })], []);
 
     const rendered = (fixture.nativeElement as HTMLElement).querySelector('#console-device-link-0')?.textContent;
@@ -171,14 +177,14 @@ describe('ConsolesComponent', () => {
 
   it('says a link went unchecked rather than claiming the device is gone', () => {
     const unchecked = createAndLoad(
-      [console_({ device_link: { device_id: LINKED_DEVICE_ID, state: ConsoleDeviceLinkStates.notChecked } })],
+      [console_({ device_link: { device_id: LINKED_DEVICE_ID, state: CONSOLE_DEVICE_LINK_STATES.notChecked } })],
       [],
     );
     expect((unchecked.nativeElement as HTMLElement).querySelector('#console-device-link-0')?.textContent).toContain(
       DEVICE_LINK_LABELS.not_checked,
     );
 
-    const missing = createAndLoad([console_({ device_link: { device_id: LINKED_DEVICE_ID, state: ConsoleDeviceLinkStates.deviceMissing } })], []);
+    const missing = createAndLoad([console_({ device_link: { device_id: LINKED_DEVICE_ID, state: CONSOLE_DEVICE_LINK_STATES.deviceMissing } })], []);
     expect((missing.nativeElement as HTMLElement).querySelector('#console-device-link-0')?.textContent).toContain(
       DEVICE_LINK_LABELS.device_missing,
     );
@@ -208,11 +214,11 @@ describe('ConsolesComponent', () => {
 
   it('creates a console on a legacy platform', () => {
     const platform = newMemberOf([
-      ConsolePlatforms.ps3,
-      ConsolePlatforms.psvita,
-      ConsolePlatforms.psp,
-      ConsolePlatforms.ps2,
-      ConsolePlatforms.ps1,
+      CONSOLE_PLATFORMS.ps3,
+      CONSOLE_PLATFORMS.psvita,
+      CONSOLE_PLATFORMS.psp,
+      CONSOLE_PLATFORMS.ps2,
+      CONSOLE_PLATFORMS.ps1,
     ]);
     const fixture = createAndLoad([], []);
     const h = harness(fixture);
@@ -222,7 +228,7 @@ describe('ConsolesComponent', () => {
 
     h.createConsole();
 
-    const req = httpMock.expectOne(CuratorApi.consoles);
+    const req = httpMock.expectOne(CURATOR_API.consoles);
     expect(req.request.body).toEqual(expect.objectContaining({ name: NEW_CONSOLE_NAME, platform }));
     req.flush(console_({ console_id: newId(), name: NEW_CONSOLE_NAME, platform }));
   });
@@ -235,7 +241,7 @@ describe('ConsolesComponent', () => {
 
     h.createConsole();
     httpMock
-      .expectOne(CuratorApi.consoles)
+      .expectOne(CURATOR_API.consoles)
       .flush(null, { status: HttpStatusCode.BadRequest, statusText: HttpStatusCode[HttpStatusCode.BadRequest] });
     fixture.detectChanges();
 
@@ -261,10 +267,10 @@ describe('ConsolesComponent', () => {
     fixture.detectChanges();
 
     h.createConsole();
-    const req = httpMock.expectOne(CuratorApi.consoles);
-    expect(req.request.method).toBe(HttpMethods.post);
+    const req = httpMock.expectOne(CURATOR_API.consoles);
+    expect(req.request.method).toBe(HTTP_METHODS.post);
     expect(req.request.body).toEqual(
-      expect.objectContaining({ name: NEW_CONSOLE_NAME, platform: ConsolePlatforms.ps5, raw_capacity_gb: null }),
+      expect.objectContaining({ name: NEW_CONSOLE_NAME, platform: CONSOLE_PLATFORMS.ps5, raw_capacity_gb: null }),
     );
     const created = console_({ console_id: newId(), name: NEW_CONSOLE_NAME, capacity_is_default: true });
     req.flush(created);
@@ -284,7 +290,7 @@ describe('ConsolesComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(CONSOLE_NAME_REQUIRED_ERROR);
-    httpMock.expectNone(CuratorApi.consoles);
+    httpMock.expectNone(CURATOR_API.consoles);
   });
 
   it('edits a console via PATCH', () => {
@@ -295,17 +301,17 @@ describe('ConsolesComponent', () => {
     h.editConsoleCapacityGb.set(EDITED_CONSOLE_CAPACITY_GB);
     h.editConsoleUpdateBufferGb.set(EDITED_CONSOLE_BUFFER_GB);
     h.editConsoleRoutingGenres.set(ROUTING_GENRES);
-    h.editConsoleFillOrder.set(1);
+    h.editConsoleFillOrder.set(FILLED_NEXT);
 
     h.saveConsole(CONSOLE_ID);
-    const req = httpMock.expectOne(CuratorApi.consolesByConsoleId(CONSOLE_ID));
-    expect(req.request.method).toBe(HttpMethods.patch);
+    const req = httpMock.expectOne(CURATOR_API.consolesByConsoleId(CONSOLE_ID));
+    expect(req.request.method).toBe(HTTP_METHODS.patch);
     expect(req.request.body).toEqual({
       name: EDITED_CONSOLE_NAME,
       raw_capacity_gb: EDITED_CONSOLE_CAPACITY_GB,
       update_buffer_gb: EDITED_CONSOLE_BUFFER_GB,
       routing_genres: ROUTING_GENRES,
-      fill_order: 1,
+      fill_order: FILLED_NEXT,
     });
     req.flush(console_({ name: EDITED_CONSOLE_NAME, raw_capacity_gb: EDITED_CONSOLE_CAPACITY_GB }));
     fixture.detectChanges();
@@ -319,8 +325,8 @@ describe('ConsolesComponent', () => {
     h.confirmDeleteConsole(CONSOLE_ID);
     h.deleteConsole(CONSOLE_ID);
 
-    httpMock.expectOne({ url: CuratorApi.consolesByConsoleId(CONSOLE_ID), method: HttpMethods.delete }).flush(null);
-    httpMock.expectOne(CuratorApi.storageDevices).flush([]);
+    httpMock.expectOne({ url: CURATOR_API.consolesByConsoleId(CONSOLE_ID), method: HTTP_METHODS.delete }).flush(null);
+    httpMock.expectOne(CURATOR_API.storageDevices).flush([]);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#consoles-empty')).not.toBeNull();
@@ -331,17 +337,17 @@ describe('ConsolesComponent', () => {
     const h = harness(fixture);
     h.startCreatingDevice();
     h.deviceName.set(NEW_DEVICE_NAME);
-    h.deviceKind.set(StorageKinds.usb);
+    h.deviceKind.set(STORAGE_KINDS.usb);
     h.deviceCapacityGb.set(NEW_DEVICE_CAPACITY_GB);
     fixture.detectChanges();
 
     h.createDevice();
-    const req = httpMock.expectOne(CuratorApi.storageDevices);
-    expect(req.request.method).toBe(HttpMethods.post);
+    const req = httpMock.expectOne(CURATOR_API.storageDevices);
+    expect(req.request.method).toBe(HTTP_METHODS.post);
     expect(req.request.body).toEqual(
-      expect.objectContaining({ name: NEW_DEVICE_NAME, kind: StorageKinds.usb, capacity_gb: NEW_DEVICE_CAPACITY_GB }),
+      expect.objectContaining({ name: NEW_DEVICE_NAME, kind: STORAGE_KINDS.usb, capacity_gb: NEW_DEVICE_CAPACITY_GB }),
     );
-    req.flush(device({ device_id: newId(), name: NEW_DEVICE_NAME, kind: StorageKinds.usb, capacity_gb: NEW_DEVICE_CAPACITY_GB }));
+    req.flush(device({ device_id: newId(), name: NEW_DEVICE_NAME, kind: STORAGE_KINDS.usb, capacity_gb: NEW_DEVICE_CAPACITY_GB }));
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(NEW_DEVICE_NAME);
@@ -357,7 +363,7 @@ describe('ConsolesComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(DEVICE_CAPACITY_REQUIRED_ERROR);
-    httpMock.expectNone(CuratorApi.storageDevices);
+    httpMock.expectNone(CURATOR_API.storageDevices);
   });
 
   it('edits a storage device via PATCH', () => {
@@ -369,8 +375,8 @@ describe('ConsolesComponent', () => {
     h.editDeviceBufferGb.set(EDITED_DEVICE_BUFFER_GB);
 
     h.saveDevice(DEVICE_ID);
-    const req = httpMock.expectOne(CuratorApi.storageDevicesByDeviceId(DEVICE_ID));
-    expect(req.request.method).toBe(HttpMethods.patch);
+    const req = httpMock.expectOne(CURATOR_API.storageDevicesByDeviceId(DEVICE_ID));
+    expect(req.request.method).toBe(HTTP_METHODS.patch);
     expect(req.request.body).toEqual({ name: EDITED_DEVICE_NAME, capacity_gb: EDITED_DEVICE_CAPACITY_GB, buffer_gb: EDITED_DEVICE_BUFFER_GB });
     req.flush(device({ name: EDITED_DEVICE_NAME, capacity_gb: EDITED_DEVICE_CAPACITY_GB }));
     fixture.detectChanges();
@@ -385,7 +391,7 @@ describe('ConsolesComponent', () => {
     h.attachTargetConsoleId.set(CONSOLE_ID);
 
     h.attachDevice(DEVICE_ID);
-    const req = httpMock.expectOne({ url: CuratorApi.storageDevicesByDeviceIdAttachByConsoleId(DEVICE_ID, CONSOLE_ID), method: HttpMethods.put });
+    const req = httpMock.expectOne({ url: CURATOR_API.storageDevicesByDeviceIdAttachByConsoleId(DEVICE_ID, CONSOLE_ID), method: HTTP_METHODS.put });
     req.flush(device({ console_id: CONSOLE_ID }));
     fixture.detectChanges();
 
@@ -397,7 +403,7 @@ describe('ConsolesComponent', () => {
     const h = harness(fixture);
     h.detachDevice(DEVICE_ID);
 
-    const req = httpMock.expectOne({ url: CuratorApi.storageDevicesByDeviceIdAttach(DEVICE_ID), method: HttpMethods.delete });
+    const req = httpMock.expectOne({ url: CURATOR_API.storageDevicesByDeviceIdAttach(DEVICE_ID), method: HTTP_METHODS.delete });
     req.flush(device({ console_id: null }));
     fixture.detectChanges();
 
@@ -410,7 +416,7 @@ describe('ConsolesComponent', () => {
     h.confirmDeleteDevice(DEVICE_ID);
     h.deleteDevice(DEVICE_ID);
 
-    httpMock.expectOne({ url: CuratorApi.storageDevicesByDeviceId(DEVICE_ID), method: HttpMethods.delete }).flush(null);
+    httpMock.expectOne({ url: CURATOR_API.storageDevicesByDeviceId(DEVICE_ID), method: HTTP_METHODS.delete }).flush(null);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#devices-empty')).not.toBeNull();

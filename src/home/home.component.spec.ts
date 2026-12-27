@@ -4,8 +4,8 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
 import { HomeSummary } from './home.resolver';
 import { AuthService } from '../auth/auth.service';
-import { BffPaths } from '../shared/bff-contract';
-import { RouteDataKeys } from '../app/app-paths';
+import { BFF_PATHS } from '../shared/bff-contract';
+import { ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
   COLLECTION_ENTRIES_TERM,
   LIBRARY_SUMMARY_HEADING,
@@ -17,8 +17,12 @@ import {
   TOTALS_UNAVAILABLE_MESSAGE,
   UNLINKED_NOTICE,
 } from './home.messages';
-import { NavLabels, PageTitles } from '../shared/page-title';
+import { NAV_LABELS, PAGE_TITLES } from '../shared/page-title';
 import { newCount } from '@crgolden/modules/testing';
+
+const NO_TITLES = 0;
+
+const SINGLE_PRIMARY_ACTION = 1;
 
 function configure(auth: Partial<AuthService>, summary: HomeSummary | null = null): void {
   TestBed.configureTestingModule({
@@ -26,7 +30,7 @@ function configure(auth: Partial<AuthService>, summary: HomeSummary | null = nul
     providers: [
       provideRouter([]),
       { provide: AuthService, useValue: auth },
-      { provide: ActivatedRoute, useValue: { snapshot: { data: { [RouteDataKeys.summary]: summary } } } },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: { [ROUTE_DATA_KEYS.summary]: summary } } } },
     ],
   });
 }
@@ -50,18 +54,18 @@ const linkedSummary: HomeSummary = {
 
 describe('HomeComponent', () => {
   it('shows a sign-in prompt when anonymous', () => {
-    configure({ isAuthenticated: signal(false), loginUrl: BffPaths.login });
+    configure({ isAuthenticated: signal(false), loginUrl: BFF_PATHS.login });
 
     const compiled = render();
 
     expect(compiled.querySelector('#home-sign-in-prompt')?.textContent?.trim()).toBe(SIGN_IN_PROMPT);
     const link = compiled.querySelector('#home-sign-in');
-    expect(link?.textContent?.trim()).toBe(NavLabels.signIn);
-    expect(link?.getAttribute('href')).toBe(BffPaths.login);
+    expect(link?.textContent?.trim()).toBe(NAV_LABELS.signIn);
+    expect(link?.getAttribute('href')).toBe(BFF_PATHS.login);
   });
 
   it('pitches how titles enter your library only to anonymous visitors', () => {
-    configure({ isAuthenticated: signal(false), loginUrl: BffPaths.login });
+    configure({ isAuthenticated: signal(false), loginUrl: BFF_PATHS.login });
 
     expect(render().querySelector('#home-pitch-heading')?.textContent?.trim()).toBe(PITCH_HEADING);
   });
@@ -86,7 +90,7 @@ describe('HomeComponent', () => {
     const terms = [...compiled.querySelectorAll('#home-totals dt')].map((dt) => dt.textContent?.trim());
     const totals = [...compiled.querySelectorAll('#home-totals dd')].map((dd) => dd.textContent?.trim());
 
-    expect(terms).toEqual([LIBRARY_TOTAL_TERM, PageTitles.collections, COLLECTION_ENTRIES_TERM]);
+    expect(terms).toEqual([LIBRARY_TOTAL_TERM, PAGE_TITLES.collections, COLLECTION_ENTRIES_TERM]);
     expect(totals).toEqual(renderedTotals(linkedSummary));
   });
 
@@ -102,7 +106,7 @@ describe('HomeComponent', () => {
   });
 
   it('notes an unlinked account rather than reporting an empty collection as a total', () => {
-    configure({ isAuthenticated: signal(true) }, { ...linkedSummary, libraryTotal: 0, linked: false });
+    configure({ isAuthenticated: signal(true) }, { ...linkedSummary, libraryTotal: NO_TITLES, linked: false });
 
     expect(render().querySelector('#home-unlinked-notice')?.textContent?.trim()).toBe(UNLINKED_NOTICE);
   });
@@ -122,7 +126,7 @@ describe('HomeComponent', () => {
   });
 
   it('leads with the PSN link step while no account is linked, since My Library would land empty', () => {
-    configure({ isAuthenticated: signal(true) }, { ...linkedSummary, libraryTotal: 0, linked: false });
+    configure({ isAuthenticated: signal(true) }, { ...linkedSummary, libraryTotal: NO_TITLES, linked: false });
 
     expect(primaryActionOf(render())).toEqual({ label: MANAGE_PSN_LINK_LABEL, primary: String(true) });
   });
@@ -144,6 +148,6 @@ describe('HomeComponent', () => {
 
     const primaries = render().querySelectorAll('#home-actions [crgButtonPrimary]');
 
-    expect(primaries).toHaveLength(1);
+    expect(primaries).toHaveLength(SINGLE_PRIMARY_ACTION);
   });
 });

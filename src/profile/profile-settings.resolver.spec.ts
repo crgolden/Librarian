@@ -5,8 +5,8 @@ import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { profileSettingsResolver, ResolvedProfileSettings } from './profile-settings.resolver';
 import { ProfileLinkResponse, ProfileLinkSiteResponse, ProfileSettingsResponse } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { CURATOR_API } from '../curator/curator-api';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
 
 const SITE_KEY = newId();
@@ -53,12 +53,12 @@ describe('profileSettingsResolver', () => {
 
   it('resolves the settings, the allowlisted sites and the declared links on success', async () => {
     const resolved = runResolver();
-    httpMock.expectOne(CuratorApi.meProfileSettings).flush({ ...ALL_OFF, is_public: true });
-    httpMock.expectOne(CuratorApi.meProfileLinkSites).flush(SITES);
-    httpMock.expectOne(CuratorApi.meProfileLinks).flush([PSNPROFILES_LINK]);
+    httpMock.expectOne(CURATOR_API.meProfileSettings).flush({ ...ALL_OFF, is_public: true });
+    httpMock.expectOne(CURATOR_API.meProfileLinkSites).flush(SITES);
+    httpMock.expectOne(CURATOR_API.meProfileLinks).flush([PSNPROFILES_LINK]);
 
     expect(await resolved).toEqual({
-      status: ResolvedStatuses.ok,
+      status: RESOLVED_STATUSES.ok,
       settings: { ...ALL_OFF, is_public: true },
       sites: SITES,
       links: [PSNPROFILES_LINK],
@@ -67,23 +67,23 @@ describe('profileSettingsResolver', () => {
 
   it('degrades to a tagged error rather than redirecting, so the URL is not lost', async () => {
     const resolved = runResolver();
-    httpMock.expectOne(CuratorApi.meProfileLinkSites).flush(SITES);
-    httpMock.expectOne(CuratorApi.meProfileLinks).flush([]);
+    httpMock.expectOne(CURATOR_API.meProfileLinkSites).flush(SITES);
+    httpMock.expectOne(CURATOR_API.meProfileLinks).flush([]);
     httpMock
-      .expectOne(CuratorApi.meProfileSettings)
+      .expectOne(CURATOR_API.meProfileSettings)
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
 
-    expect(await resolved).toEqual({ status: ResolvedStatuses.error });
+    expect(await resolved).toEqual({ status: RESOLVED_STATUSES.error });
   });
 
   it('degrades when only the profile-link half fails, rather than rendering a half-true page', async () => {
     const resolved = runResolver();
-    httpMock.expectOne(CuratorApi.meProfileSettings).flush(ALL_OFF);
-    httpMock.expectOne(CuratorApi.meProfileLinkSites).flush(SITES);
+    httpMock.expectOne(CURATOR_API.meProfileSettings).flush(ALL_OFF);
+    httpMock.expectOne(CURATOR_API.meProfileLinkSites).flush(SITES);
     httpMock
-      .expectOne(CuratorApi.meProfileLinks)
+      .expectOne(CURATOR_API.meProfileLinks)
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
 
-    expect(await resolved).toEqual({ status: ResolvedStatuses.error });
+    expect(await resolved).toEqual({ status: RESOLVED_STATUSES.error });
   });
 });

@@ -1,5 +1,5 @@
 import { BFF_PREFIX } from '../shared/bff-contract';
-import { AppUrls } from '../app/app-paths';
+import { APP_URLS } from '../app/app-paths';
 
 export const SITEMAP_PATH = '/sitemap.xml';
 export const ROBOTS_PATH = '/robots.txt';
@@ -7,14 +7,14 @@ export const ROBOTS_DISALLOW = 'Disallow: ';
 export const ROBOTS_SITEMAP = 'Sitemap: ';
 
 export const PRIVATE_PREFIXES: readonly string[] = [
-  AppUrls.account,
-  AppUrls.psn,
+  APP_URLS.account,
+  APP_URLS.psn,
   `${BFF_PREFIX}/`,
-  AppUrls.collections,
-  AppUrls.consoles,
-  AppUrls.library,
-  AppUrls.profile,
-  `${AppUrls.users}/`,
-  AppUrls.admin,
-  `${AppUrls.sharedCollections}/`,
+  APP_URLS.collections,
+  APP_URLS.consoles,
+  APP_URLS.library,
+  APP_URLS.profile,
+  `${APP_URLS.users}/`,
+  APP_URLS.admin,
+  `${APP_URLS.sharedCollections}/`,
 ];

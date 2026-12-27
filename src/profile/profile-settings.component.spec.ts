@@ -6,17 +6,19 @@ import { ProfileSettingsComponent } from './profile-settings.component';
 import {
   ProfileLinkResponse,
   ProfileLinkSiteResponse,
-  ProfileSettingKeys,
+  PROFILE_SETTING_KEYS,
   ProfileSettingsResponse,
 } from '../curator/curator.models';
 import { ResolvedProfileSettings } from './profile-settings.resolver';
-import { CuratorApi, CuratorRoutes } from '../curator/curator-api';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
+import { CURATOR_API, CURATOR_ROUTES } from '../curator/curator-api';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import { LINK_SAVE_ERROR, PROFILE_SETTINGS_LOAD_ERROR, SETTING_UPDATE_ERROR } from './profile.messages';
-import { HttpMethods } from '../bff/http-headers';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { LinkRelTokens } from '../testing/html-constants';
+import { HTTP_METHODS } from '../bff/http-headers';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { LINK_REL_TOKENS } from '../testing/html-constants';
 import { lowercaseToken, newDisplayName, newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
+
+const TOO_SHORT_HANDLE_LENGTH = 1;
 
 const FIRST_SITE_KEY = newId();
 const SECOND_SITE_KEY = newId();
@@ -54,7 +56,7 @@ const PSNPROFILES_LINK: ProfileLinkResponse = {
   url: newHttpsAddress(),
 };
 
-const PROFILE_SETTING_FIELDS: (keyof ProfileSettingsResponse)[] = Object.values(ProfileSettingKeys);
+const PROFILE_SETTING_FIELDS: (keyof ProfileSettingsResponse)[] = Object.values(PROFILE_SETTING_KEYS);
 
 describe('ProfileSettingsComponent', () => {
   let httpMock: HttpTestingController;
@@ -69,7 +71,7 @@ describe('ProfileSettingsComponent', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({}), data: { [RouteDataKeys.settings]: resolved } } },
+          useValue: { snapshot: { paramMap: convertToParamMap({}), data: { [ROUTE_DATA_KEYS.settings]: resolved } } },
         },
       ],
     });
@@ -77,7 +79,7 @@ describe('ProfileSettingsComponent', () => {
   }
 
   beforeEach(() => {
-    configure({ status: ResolvedStatuses.ok, settings: ALL_OFF, sites: SITES, links: [] });
+    configure({ status: RESOLVED_STATUSES.ok, settings: ALL_OFF, sites: SITES, links: [] });
   });
 
   afterEach(() => {
@@ -88,7 +90,7 @@ describe('ProfileSettingsComponent', () => {
     settings: ProfileSettingsResponse = ALL_OFF,
     links: ProfileLinkResponse[] = [],
   ): Promise<ComponentFixture<ProfileSettingsComponent>> {
-    configure({ status: ResolvedStatuses.ok, settings, sites: SITES, links });
+    configure({ status: RESOLVED_STATUSES.ok, settings, sites: SITES, links });
     const fixture = TestBed.createComponent(ProfileSettingsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -105,7 +107,7 @@ describe('ProfileSettingsComponent', () => {
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-collections')?.checked).toBe(false);
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-trophies')?.checked).toBe(false);
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-identity')?.checked).toBe(false);
-    httpMock.expectNone((r) => r.url.endsWith(CuratorRoutes.meProfileSettings));
+    httpMock.expectNone((r) => r.url.endsWith(CURATOR_ROUTES.meProfileSettings));
   });
 
   it('renders no "Loading..." text, because the route resolves before it activates', async () => {
@@ -115,7 +117,7 @@ describe('ProfileSettingsComponent', () => {
   });
 
   it('shows an error message when the resolver degraded', () => {
-    configure({ status: ResolvedStatuses.error });
+    configure({ status: RESOLVED_STATUSES.error });
     const fixture = TestBed.createComponent(ProfileSettingsComponent);
     fixture.detectChanges();
 
@@ -128,16 +130,16 @@ describe('ProfileSettingsComponent', () => {
 
     expect(compiled.querySelector('#profile-settings-harvest-note')).not.toBeNull();
     const link = compiled.querySelector('#profile-settings-psn-link');
-    expect(link?.getAttribute('href')).toBe(AppUrls.account);
+    expect(link?.getAttribute('href')).toBe(APP_URLS.account);
   });
 
   it('onToggle sends a PUT with the full settings body, not just the changed field', async () => {
     const fixture = await createAndLoad({ ...ALL_OFF, show_library: true });
 
-    harness(fixture).onToggle(ProfileSettingKeys.isPublic, true);
+    harness(fixture).onToggle(PROFILE_SETTING_KEYS.isPublic, true);
 
-    const req = httpMock.expectOne(CuratorApi.meProfileSettings);
-    expect(req.request.method).toBe(HttpMethods.put);
+    const req = httpMock.expectOne(CURATOR_API.meProfileSettings);
+    expect(req.request.method).toBe(HTTP_METHODS.put);
     expect(req.request.body).toEqual({ ...ALL_OFF, show_library: true, is_public: true });
     req.flush({ ...ALL_OFF, show_library: true, is_public: true });
   });
@@ -147,14 +149,14 @@ describe('ProfileSettingsComponent', () => {
     const h = harness(fixture);
     const compiled: HTMLElement = fixture.nativeElement;
 
-    h.onToggle(ProfileSettingKeys.showTrophies, true);
+    h.onToggle(PROFILE_SETTING_KEYS.showTrophies, true);
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-trophies')?.checked).toBe(true);
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-trophies')?.disabled).toBe(true);
 
-    const req = httpMock.expectOne(CuratorApi.meProfileSettings);
+    const req = httpMock.expectOne(CURATOR_API.meProfileSettings);
     req.flush({ ...ALL_OFF, show_trophies: true });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -168,12 +170,12 @@ describe('ProfileSettingsComponent', () => {
     const h = harness(fixture);
     const compiled: HTMLElement = fixture.nativeElement;
 
-    h.onToggle(ProfileSettingKeys.showIdentity, true);
+    h.onToggle(PROFILE_SETTING_KEYS.showIdentity, true);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(compiled.querySelector<HTMLInputElement>('#setting-show-identity')?.checked).toBe(true);
 
-    const req = httpMock.expectOne(CuratorApi.meProfileSettings);
+    const req = httpMock.expectOne(CURATOR_API.meProfileSettings);
     req.flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -188,7 +190,7 @@ describe('ProfileSettingsComponent', () => {
       const fixture = await createAndLoad();
 
       harness(fixture).onToggle(field, true);
-      const req = httpMock.expectOne(CuratorApi.meProfileSettings);
+      const req = httpMock.expectOne(CURATOR_API.meProfileSettings);
       expect(req.request.body).toEqual(expect.objectContaining({ [field]: true }));
       req.flush({ ...ALL_OFF, [field]: true });
       await fixture.whenStable();
@@ -201,8 +203,8 @@ describe('ProfileSettingsComponent', () => {
 
     expect(compiled.querySelectorAll('[id^="profile-link-handle-"]')).toHaveLength(SITES.length);
     expect(compiled.querySelector<HTMLInputElement>('#profile-link-handle-0')?.value).toBe(DECLARED_HANDLE);
-    expect(compiled.querySelector<HTMLInputElement>('#profile-link-handle-1')?.value).toBe('');
-    httpMock.expectNone((r) => r.url.includes(CuratorRoutes.meProfileLinks));
+    expect(compiled.querySelector<HTMLInputElement>('#profile-link-handle-1')?.value).toBe(document.createElement('input').value);
+    httpMock.expectNone((r) => r.url.includes(CURATOR_ROUTES.meProfileLinks));
   });
 
   it('renders the URL Curator built, never one assembled in the browser', async () => {
@@ -212,7 +214,7 @@ describe('ProfileSettingsComponent', () => {
 
     expect(anchor?.getAttribute('href')).toBe(builtUrl);
     expect(anchor?.getAttribute('rel')).toBe(
-      [LinkRelTokens.noopener, LinkRelTokens.noreferrer, LinkRelTokens.nofollow, LinkRelTokens.ugc].join(' '),
+      [LINK_REL_TOKENS.noopener, LINK_REL_TOKENS.noreferrer, LINK_REL_TOKENS.nofollow, LINK_REL_TOKENS.ugc].join(' '),
     );
   });
 
@@ -252,7 +254,7 @@ describe('ProfileSettingsComponent', () => {
 
     expect(save()?.disabled).toBe(true);
 
-    h.onHandleInput(FIRST_SITE_KEY, lowercaseToken(2));
+    h.onHandleInput(FIRST_SITE_KEY, lowercaseToken(TOO_SHORT_HANDLE_LENGTH));
     fixture.detectChanges();
     expect(save()?.disabled).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelector('#profile-link-invalid-0')).not.toBeNull();
@@ -271,8 +273,8 @@ describe('ProfileSettingsComponent', () => {
     h.onHandleInput(SECOND_SITE_KEY, `  ${NEW_HANDLE}  `);
     h.saveLink(SECOND_SITE_KEY);
 
-    const req = httpMock.expectOne(CuratorApi.meProfileLinksBySiteKey(SECOND_SITE_KEY));
-    expect(req.request.method).toBe(HttpMethods.put);
+    const req = httpMock.expectOne(CURATOR_API.meProfileLinksBySiteKey(SECOND_SITE_KEY));
+    expect(req.request.method).toBe(HTTP_METHODS.put);
     expect(req.request.body).toEqual({ handle: NEW_HANDLE });
     req.flush({
       site_key: SECOND_SITE_KEY,
@@ -296,7 +298,7 @@ describe('ProfileSettingsComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#profile-link-invalid-0')).not.toBeNull();
-    httpMock.expectNone((r) => r.url.includes(CuratorRoutes.meProfileLinks));
+    httpMock.expectNone((r) => r.url.includes(CURATOR_ROUTES.meProfileLinks));
   });
 
   it('removeLink DELETEs and drops the row back to an empty handle', async () => {
@@ -305,15 +307,15 @@ describe('ProfileSettingsComponent', () => {
 
     h.removeLink(FIRST_SITE_KEY);
 
-    const req = httpMock.expectOne(CuratorApi.meProfileLinksBySiteKey(FIRST_SITE_KEY));
-    expect(req.request.method).toBe(HttpMethods.delete);
+    const req = httpMock.expectOne(CURATOR_API.meProfileLinksBySiteKey(FIRST_SITE_KEY));
+    expect(req.request.method).toBe(HTTP_METHODS.delete);
     req.flush(null, { status: HttpStatusCode.NoContent, statusText: HttpStatusCode[HttpStatusCode.NoContent] });
     await fixture.whenStable();
     fixture.detectChanges();
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#profile-link-url-0')).toBeNull();
-    expect(compiled.querySelector<HTMLInputElement>('#profile-link-handle-0')?.value).toBe('');
+    expect(compiled.querySelector<HTMLInputElement>('#profile-link-handle-0')?.value).toBe(document.createElement('input').value);
   });
 
   it('saving one row leaves text typed into another row untouched', async () => {
@@ -325,7 +327,7 @@ describe('ProfileSettingsComponent', () => {
     h.onHandleInput(FIRST_SITE_KEY, STILL_TYPING);
     h.onHandleInput(SECOND_SITE_KEY, NEW_HANDLE);
     h.saveLink(SECOND_SITE_KEY);
-    httpMock.expectOne(CuratorApi.meProfileLinksBySiteKey(SECOND_SITE_KEY)).flush({
+    httpMock.expectOne(CURATOR_API.meProfileLinksBySiteKey(SECOND_SITE_KEY)).flush({
       site_key: SECOND_SITE_KEY,
       display_name: SITES[1].display_name,
       handle: NEW_HANDLE,
@@ -346,7 +348,7 @@ describe('ProfileSettingsComponent', () => {
     h.onHandleInput(FIRST_SITE_KEY, NEW_HANDLE);
     h.saveLink(FIRST_SITE_KEY);
     httpMock
-      .expectOne(CuratorApi.meProfileLinksBySiteKey(FIRST_SITE_KEY))
+      .expectOne(CURATOR_API.meProfileLinksBySiteKey(FIRST_SITE_KEY))
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
     await fixture.whenStable();
     fixture.detectChanges();

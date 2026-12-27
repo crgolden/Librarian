@@ -4,8 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { AuthService } from './auth.service';
 import type { Claim } from './claim';
 import { FETCHES_SESSION_ON_STARTUP } from './session-fetch';
-import { BFF_USER_RELATIVE_PATH, BffPaths, ClaimTypes, SID_QUERY_PARAMETER } from '../shared/bff-contract';
-import { HttpMethods } from '../bff/http-headers';
+import { BFF_USER_RELATIVE_PATH, BFF_PATHS, CLAIM_TYPES, SID_QUERY_PARAMETER } from '../shared/bff-contract';
+import { HTTP_METHODS } from '../bff/http-headers';
 import { newEmailAddress, newHttpsAddress, newId, newText } from '@crgolden/modules/testing';
 
 const SUB = newId();
@@ -44,18 +44,18 @@ describe('AuthService', () => {
 
   it('populates every claim signal after a successful /bff/user fetch', () => {
     const claims: Claim[] = [
-      { type: ClaimTypes.sub, value: SUB },
-      { type: ClaimTypes.name, value: USERNAME },
-      { type: ClaimTypes.email, value: EMAIL },
-      { type: ClaimTypes.picture, value: PICTURE_URL },
-      { type: ClaimTypes.logoutUrl, value: `${BffPaths.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}` },
+      { type: CLAIM_TYPES.sub, value: SUB },
+      { type: CLAIM_TYPES.name, value: USERNAME },
+      { type: CLAIM_TYPES.email, value: EMAIL },
+      { type: CLAIM_TYPES.picture, value: PICTURE_URL },
+      { type: CLAIM_TYPES.logoutUrl, value: `${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}` },
     ];
 
     let resolved: Claim[] | undefined;
     service.initialize().subscribe((session) => (resolved = session));
 
     const req = httpMock.expectOne(BFF_USER_RELATIVE_PATH);
-    expect(req.request.method).toBe(HttpMethods.get);
+    expect(req.request.method).toBe(HTTP_METHODS.get);
     req.flush(claims);
 
     expect(service.isAuthenticated()).toBe(true);
@@ -64,7 +64,7 @@ describe('AuthService', () => {
     expect(service.username()).toBe(USERNAME);
     expect(service.email()).toBe(EMAIL);
     expect(service.picture()).toBe(PICTURE_URL);
-    expect(service.logoutUrl()).toBe(`${BffPaths.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`);
+    expect(service.logoutUrl()).toBe(`${BFF_PATHS.logout}?${SID_QUERY_PARAMETER}=${PROVIDER_SID}`);
     expect(resolved).toEqual(claims);
   });
 
@@ -78,7 +78,7 @@ describe('AuthService', () => {
 
   it('falls back to null for name/email/picture/logout claims that are absent', () => {
     service.initialize().subscribe();
-    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.sub, value: SUB }]);
+    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.sub, value: SUB }]);
 
     expect(service.username()).toBeNull();
     expect(service.email()).toBeNull();
@@ -112,11 +112,11 @@ describe('AuthService', () => {
 
   it('refresh() re-fetches the session and updates every dependent signal', () => {
     service.initialize().subscribe();
-    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.name, value: FIRST_NAME }]);
+    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.name, value: FIRST_NAME }]);
     expect(service.username()).toBe(FIRST_NAME);
 
     service.refresh();
-    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.name, value: SECOND_NAME }]);
+    httpMock.expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.name, value: SECOND_NAME }]);
     expect(service.username()).toBe(SECOND_NAME);
   });
 

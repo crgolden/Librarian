@@ -2,44 +2,49 @@ import { HttpStatusCode } from '@angular/common/http';
 import type { Request, Response as ExpressResponse, NextFunction } from 'express';
 import { refreshTokenGrant, type Configuration } from 'openid-client';
 import type { AppLogger } from '../telemetry/logging';
-import { BffSettingKeys, requiredUrlSetting } from './settings';
+import { BFF_SETTING_KEYS, requiredUrlSetting } from './settings';
 import { COOKIE_HEADER, CSRF_HEADER, MISSING_CSRF_ERROR } from '../shared/bff-contract';
 import {
   AUTHORIZATION_HEADER,
   bearerAuthorization,
-  HopByHopHeaders,
-  HttpMethods,
+  HOP_BY_HOP_HEADERS,
+  HTTP_METHODS,
   WWW_AUTHENTICATE_HEADER,
 } from './http-headers';
-import { environment } from '../environments/environment';
+import { ENVIRONMENT } from '../environments/environment';
 import { statusCodeOf } from '../shared/http-status';
+import { MILLISECONDS_PER_SECOND } from '../shared/time-units';
+import { SESSION_SAVE_FAILED, sessionError } from './session-errors';
 
-export const ProxyLogMessages = {
+export const PROXY_LOG_MESSAGES = {
   proactiveRefreshFailed: '[BFF proxy] Proactive token refresh failed',
   refreshOn401Failed: '[BFF proxy] Token refresh on 401 failed',
+  outsideUpstream: '[BFF proxy] Refused a path that leaves the upstream API',
 } as const;
+
+export const OUTSIDE_UPSTREAM_ERROR = 'The path leaves the upstream API.';
 
 export interface CuratorProxyDependencies {
   getOidcConfig: () => Promise<Configuration>;
   logger: AppLogger;
 }
 
-const MUTATING_METHODS = new Set<string>([HttpMethods.post, HttpMethods.put, HttpMethods.patch, HttpMethods.delete]);
+const MUTATING_METHODS = new Set<string>([HTTP_METHODS.post, HTTP_METHODS.put, HTTP_METHODS.patch, HTTP_METHODS.delete]);
 
 const DROP_REQUEST_HEADERS = new Set<string>([
-  HopByHopHeaders.host,
-  HopByHopHeaders.connection,
-  HopByHopHeaders.transferEncoding,
+  HOP_BY_HOP_HEADERS.host,
+  HOP_BY_HOP_HEADERS.connection,
+  HOP_BY_HOP_HEADERS.transferEncoding,
   CSRF_HEADER.toLowerCase(),
   COOKIE_HEADER.toLowerCase(),
 ]);
 
 const DROP_RESPONSE_HEADERS = new Set<string>([
-  HopByHopHeaders.connection,
-  HopByHopHeaders.keepAlive,
-  HopByHopHeaders.transferEncoding,
-  HopByHopHeaders.contentEncoding,
-  HopByHopHeaders.contentLength,
+  HOP_BY_HOP_HEADERS.connection,
+  HOP_BY_HOP_HEADERS.keepAlive,
+  HOP_BY_HOP_HEADERS.transferEncoding,
+  HOP_BY_HOP_HEADERS.contentEncoding,
+  HOP_BY_HOP_HEADERS.contentLength,
 ]);
 
 export function csrfForMutating(
@@ -52,13 +57,6 @@ export function csrfForMutating(
     return;
   }
   next();
-}
-
-function sessionError(err: unknown, message: string): Error {
-  if (err instanceof Error) {
-    return err;
-  }
-  return new Error(message, { cause: err });
 }
 
 async function refreshAndSave(
@@ -77,12 +75,12 @@ async function refreshAndSave(
   }
   req.session.tokenExpiresAt =
     typeof newTokens.expires_in === 'number'
-      ? Date.now() + newTokens.expires_in * 1000
+      ? Date.now() + newTokens.expires_in * MILLISECONDS_PER_SECOND
       : undefined;
 
   await new Promise<void>((resolve, reject) =>
     req.session.save((err: unknown) =>
-      err ? reject(sessionError(err, 'Session save failed')) : resolve(),
+      err ? reject(sessionError(err, SESSION_SAVE_FAILED)) : resolve(),
     ),
   );
 }
@@ -96,18 +94,18 @@ async function refreshBeforeExpiry(
     accessToken &&
     refreshToken &&
     tokenExpiresAt !== undefined &&
-    Date.now() >= tokenExpiresAt - environment.tokenRefreshWindowMs
+    Date.now() >= tokenExpiresAt - ENVIRONMENT.tokenRefreshWindowMs
   ) {
     try {
       await refreshAndSave(req, getOidcConfig);
     } catch (err) {
-      logger.warn({ err }, ProxyLogMessages.proactiveRefreshFailed);
+      logger.warn({ err }, PROXY_LOG_MESSAGES.proactiveRefreshFailed);
     }
   }
 }
 
 async function readRequestBody(req: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  if (([HttpMethods.get, HttpMethods.head] as string[]).includes(req.method)) {
+  if (([HTTP_METHODS.get, HTTP_METHODS.head] as string[]).includes(req.method)) {
     return undefined;
   }
 
@@ -166,10 +164,15 @@ async function curatorProxy(
   deps: CuratorProxyDependencies,
 ): Promise<void> {
   const { getOidcConfig, logger } = deps;
-  const base = requiredUrlSetting(BffSettingKeys.CuratorApiAddress).toString().replace(/\/$/, '');
+  const base = requiredUrlSetting(BFF_SETTING_KEYS.CuratorApiAddress).toString().replace(/\/$/, '');
 
   const relativePath = req.url.replace(/^\/+/, '');
   const targetUrl = new URL(relativePath, `${base}/`);
+  if (!targetUrl.href.startsWith(`${base}/`)) {
+    logger.warn({ target: targetUrl.origin }, PROXY_LOG_MESSAGES.outsideUpstream);
+    res.status(HttpStatusCode.BadRequest).json({ error: OUTSIDE_UPSTREAM_ERROR });
+    return;
+  }
 
   await refreshBeforeExpiry(req, deps);
 
@@ -193,7 +196,7 @@ async function curatorProxy(
       await refreshAndSave(req, getOidcConfig);
       apiResponse = await doFetch();
     } catch (err) {
-      logger.warn({ err }, ProxyLogMessages.refreshOn401Failed);
+      logger.warn({ err }, PROXY_LOG_MESSAGES.refreshOn401Failed);
     }
   }
 

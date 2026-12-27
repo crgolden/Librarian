@@ -1,34 +1,32 @@
 import { expect, type Page, type Response } from '@playwright/test';
 import { ScrollRestorationModes } from '@crgolden/modules/scroll-restoration';
-import {
-  newCount,
-  newCountCeiling,
-  newId,
-  newMemberOtherThan,
-  newText,
-  newUtcInstant,
-  randomIntBetween,
-} from '@crgolden/modules/testing';
-import { DEFAULT_E2E_SUB, newCatalogGame, newScore } from '../fixtures.js';
+import { newCount, newCountCeiling, newId, newMemberOtherThan, newPositiveBelow, newText, newUtcInstant } from '@crgolden/modules/testing';
+import { E2E_CONTRACT, newCatalogGame, newScore } from '../fixtures.js';
 import { dehydratedMarkersLeft, holdAppBootstrap } from '../hydration.js';
-import { PsnGenreTokens } from '../psn-constants';
-import { RawgConstants } from '../rawg-constants';
+import { PSN_GENRE_TOKENS } from '../psn-constants';
+import { RAWG_CONSTANTS } from '../rawg-constants';
 import e2eSettings from '../e2e-settings.json';
-import { CURATOR_API_PREFIX, CuratorApi, CuratorQueryParams } from '../../src/curator/curator-api';
-import { BffPaths } from '../../src/shared/bff-contract';
-import { AppUrls, catalogGameUrl } from '../../src/app/app-paths';
+import { CURATOR_API_PREFIX, CURATOR_API, CURATOR_QUERY_PARAMS } from '../../src/curator/curator-api';
+import { BFF_PATHS } from '../../src/shared/bff-contract';
+import { APP_URLS, catalogGameUrl } from '../../src/app/app-paths';
 import {
-  CatalogSortFields,
-  CollectionKinds,
-  CollectionVisibilities,
-  ContentKinds,
-  SortDirections,
+  CATALOG_SORT_FIELDS,
+  COLLECTION_KINDS,
+  COLLECTION_VISIBILITIES,
+  CONTENT_KINDS,
+  SORT_DIRECTIONS,
 } from '../../src/curator/curator.models';
 import { catalogSortValue } from '../../src/catalog/catalog-sort';
-import { CATALOG_PAGE_SIZE, CATALOG_PAGE_SIZE_CEILING, CatalogQueryParams } from '../../src/catalog/catalog.query';
+import { CATALOG_PAGE_SIZE, CATALOG_PAGE_SIZE_CEILING, CATALOG_QUERY_PARAMS } from '../../src/catalog/catalog.query';
 import { CATALOG_TITLE_ID_PREFIX, catalogTitleId } from '../../src/catalog/catalog-ids';
 import { pageSizeChoicesUpTo } from '../../src/shared/page-size/page-size.preference';
 import { Given, Then, When } from './fixtures.js';
+
+const TOP_OF_PAGE = 0;
+
+const ONE_GAME = 1;
+
+const ONE_COLLECTION = 1;
 
 const CATALOG_TILES = `[id^="${CATALOG_TITLE_ID_PREFIX}"]`;
 const NO_ELEMENTS = 0;
@@ -60,16 +58,13 @@ function newCatalogPrice(cents: number) {
   };
 }
 
-const SHORT_VIEWPORT = e2eSettings.viewports.shortCatalog;
-const SCROLL_DISTANCE_PX = e2eSettings.scrollRestoration.scrollDistancePx;
 const WITHIN_FIVE_PIXELS = -1;
-const ROUTER_OWNED_SCROLL_RESTORATION = ScrollRestorationModes.manual;
 
 function waitForPriceSortedAnswer(page: Page): Promise<Response> {
   return page.waitForResponse(
     (response) =>
-      response.url().includes(CuratorApi.catalogGames) &&
-      response.url().includes(`${CuratorQueryParams.sort}=${CatalogSortFields.price}`),
+      response.url().includes(CURATOR_API.catalogGames) &&
+      response.url().includes(`${CURATOR_QUERY_PARAMS.sort}=${CATALOG_SORT_FIELDS.price}`),
   );
 }
 
@@ -85,8 +80,8 @@ function recordCuratorRequests(page: Page): string[] {
 }
 
 async function openTheCatalogUntilInteractive(page: Page): Promise<void> {
-  await page.goto(AppUrls.catalog, { waitUntil: 'domcontentloaded' });
-  await expect.poll(() => dehydratedMarkersLeft(page)).toBe(0);
+  await page.goto(APP_URLS.catalog, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => dehydratedMarkersLeft(page)).toBe(NO_ELEMENTS);
 }
 
 async function theFirstFullyVisibleCatalogTitle(page: Page): Promise<{ id: string; href: string }> {
@@ -165,8 +160,8 @@ Given('the catalog holds a game I can name by title and genre, and one that matc
 });
 
 Given('the catalog holds a game whose genre is a raw PlayStation token and one outside it', async ({ store, ctx }) => {
-  const rawGenreGame = { ...newCatalogGame(), canonical_title: `a${newId()}`, genre: PsnGenreTokens.rolePlayingGames };
-  const games = [rawGenreGame, { ...newCatalogGame(), canonical_title: `b${newId()}`, genre: PsnGenreTokens.musicRhythm }];
+  const rawGenreGame = { ...newCatalogGame(), canonical_title: `a${newId()}`, genre: PSN_GENRE_TOKENS.rolePlayingGames };
+  const games = [rawGenreGame, { ...newCatalogGame(), canonical_title: `b${newId()}`, genre: PSN_GENRE_TOKENS.musicRhythm }];
   await store.seedCatalogGames(games);
   ctx.seededCatalogCount = games.length;
   ctx.chosenGenre = rawGenreGame.genre;
@@ -175,7 +170,7 @@ Given('the catalog holds a game whose genre is a raw PlayStation token and one o
 
 Given('the catalog holds a game and a media app', async ({ store, ctx }) => {
   const game = newCatalogGame();
-  const mediaApp = { ...newCatalogGame(), genre: null, aaa_tier: null, content_kind: ContentKinds.mediaApp };
+  const mediaApp = { ...newCatalogGame(), genre: null, aaa_tier: null, content_kind: CONTENT_KINDS.mediaApp };
   await store.seedCatalogGames([game, mediaApp]);
   ctx.catalogGameId = game.game_id;
   ctx.otherGameId = mediaApp.game_id;
@@ -195,9 +190,9 @@ Given(
     const game = { ...newCatalogGame(), price: FREE_WITH_SUBSCRIPTION };
     const publicDefinitionId = newId();
     await store.seedCatalogGames([game]);
-    await store.seedUserCollections(DEFAULT_E2E_SUB, [
-      { definition_id: publicDefinitionId, name: newId(), kind: CollectionKinds.filterList, visibility: CollectionVisibilities.public, game_ids: [game.game_id] },
-      { definition_id: newId(), name: newId(), kind: CollectionKinds.filterList, visibility: CollectionVisibilities.private, game_ids: [game.game_id] },
+    await store.seedUserCollections(E2E_CONTRACT.defaultSub, [
+      { definition_id: publicDefinitionId, name: newId(), kind: COLLECTION_KINDS.filterList, visibility: COLLECTION_VISIBILITIES.public, game_ids: [game.game_id] },
+      { definition_id: newId(), name: newId(), kind: COLLECTION_KINDS.filterList, visibility: COLLECTION_VISIBILITIES.private, game_ids: [game.game_id] },
     ]);
     ctx.catalogGameId = game.game_id;
     ctx.publicDefinitionId = publicDefinitionId;
@@ -206,7 +201,7 @@ Given(
 
 Given('the catalog holds more games than fit on one page', async ({ store }) => {
   await store.seedCatalogGames(
-    Array.from({ length: CATALOG_PAGE_SIZE + randomIntBetween(1, CATALOG_PAGE_SIZE) }, newCatalogGame),
+    Array.from({ length: CATALOG_PAGE_SIZE + newPositiveBelow(CATALOG_PAGE_SIZE) }, newCatalogGame),
   );
 });
 
@@ -215,7 +210,7 @@ Given('the catalog holds enough games to fill either page size', async ({ store 
 });
 
 Given('I have moved to the next page of the catalog', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await page.locator('#catalog-next').click();
   await expect(page.locator('#catalog-prev')).toBeEnabled();
 });
@@ -230,21 +225,21 @@ Given('I have opened the catalog and the page has become interactive', async ({ 
 });
 
 Given('I have scrolled down the catalog on a short screen', async ({ page, ctx }) => {
-  await page.setViewportSize(SHORT_VIEWPORT);
-  await page.goto(AppUrls.catalog);
+  await page.setViewportSize(e2eSettings.viewports.shortCatalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator('#catalog-title-0')).toBeVisible();
   await page.waitForFunction(
     (routerOwned) => window.history.scrollRestoration === routerOwned,
-    ROUTER_OWNED_SCROLL_RESTORATION,
+    ScrollRestorationModes.manual,
   );
   const readerPosition = await page.evaluate((distance) => {
-    window.scrollBy(0, distance);
+    window.scrollBy({ top: distance });
     return Math.round(window.scrollY);
-  }, SCROLL_DISTANCE_PX);
+  }, e2eSettings.scrollRestoration.scrollDistancePx);
   expect(
     readerPosition,
     'the catalog did not overflow the shortened viewport, so a restored position is indistinguishable from a reset one',
-  ).toBeGreaterThan(0);
+  ).toBeGreaterThan(TOP_OF_PAGE);
   ctx.readerPosition = readerPosition;
 });
 
@@ -279,11 +274,11 @@ When('I open a game from the catalog as a new page and go back', async ({ page, 
 });
 
 When('I open the catalog', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
 });
 
 When('I open that game from the catalog list', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await page.locator('#catalog-title-0').click();
 });
 
@@ -297,9 +292,9 @@ When("I open that game's page", async ({ page, ctx }) => {
 
 When('I filter the catalog by that genre', async ({ page, ctx }) => {
   const chosenGenre = ctx.chosenGenre;
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator(CATALOG_TILES)).toHaveCount(ctx.seededCatalogCount);
-  await expect.poll(() => dehydratedMarkersLeft(page)).toBe(0);
+  await expect.poll(() => dehydratedMarkersLeft(page)).toBe(NO_ELEMENTS);
   await page.locator('#genre').selectOption(chosenGenre);
   await expect(page.locator('#genre')).toHaveValue(chosenGenre);
   const markersAtTheApply = await dehydratedMarkersLeft(page);
@@ -307,30 +302,30 @@ When('I filter the catalog by that genre', async ({ page, ctx }) => {
   await expect(
     page,
     `applying the filters must reach the address bar before anything loads (${markersAtTheApply} dehydrated markers were in the DOM when Apply was clicked)`,
-  ).toHaveURL(new RegExp(`${CatalogQueryParams.genre}=${chosenGenre}`));
+  ).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.genre}=${chosenGenre}`));
 });
 
 When('I ask for media apps', async ({ page }) => {
   const markersAtTheChange = await dehydratedMarkersLeft(page);
-  await page.locator('#catalog-kind').selectOption(ContentKinds.mediaApp);
+  await page.locator('#catalog-kind').selectOption(CONTENT_KINDS.mediaApp);
   await expect(
     page,
     `the kind control must reach the address bar before anything loads (${markersAtTheChange} dehydrated markers were in the DOM when the kind was chosen)`,
-  ).toHaveURL(new RegExp(`${CatalogQueryParams.kind}=${ContentKinds.mediaApp}`));
+  ).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.kind}=${CONTENT_KINDS.mediaApp}`));
 });
 
 When('I sort the catalog by price, dearest first', async ({ page, ctx }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator('#catalog-title-0')).toHaveAttribute('href', catalogGameUrl(ctx.catalogGameId));
   await expect(page.locator('#catalog-price-0')).toBeVisible();
   const priceSortedAnswer = waitForPriceSortedAnswer(page);
   const markersAtTheChange = await dehydratedMarkersLeft(page);
-  await page.locator('#catalog-sort').selectOption(catalogSortValue(CatalogSortFields.price, SortDirections.desc));
+  await page.locator('#catalog-sort').selectOption(catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.desc));
   await expect(
     page,
     `the sort control must reach the address bar before anything loads (${markersAtTheChange} dehydrated markers were in the DOM when the sort was chosen)`,
-  ).toHaveURL(new RegExp(`${CatalogQueryParams.sort}=${CatalogSortFields.price}`));
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.sortDir}=${SortDirections.desc}`));
+  ).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.sort}=${CATALOG_SORT_FIELDS.price}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.sortDir}=${SORT_DIRECTIONS.desc}`));
   const answered = (await (await priceSortedAnswer).json()) as CatalogGamesBody;
   ctx.answeredGameIds = answered.games.map((game) => game.game_id);
 });
@@ -340,14 +335,14 @@ When('I go to the next page', async ({ page }) => {
 });
 
 When('I open the catalog and choose another page size', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator(CATALOG_TILES)).toHaveCount(CATALOG_PAGE_SIZE);
   const markersAtTheChange = await dehydratedMarkersLeft(page);
   await page.locator('#catalog-page-size').selectOption(String(CATALOG_CHOSEN_PAGE_SIZE));
   await expect(
     page,
     `the page-size control must reach the address bar before anything loads (${markersAtTheChange} dehydrated markers were in the DOM when the size was chosen)`,
-  ).toHaveURL(new RegExp(`${CatalogQueryParams.pageSize}=${CATALOG_CHOSEN_PAGE_SIZE}`));
+  ).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.pageSize}=${CATALOG_CHOSEN_PAGE_SIZE}`));
 });
 
 When('I choose another page size', async ({ page }) => {
@@ -359,13 +354,13 @@ When('I reload the catalog', async ({ page }) => {
 });
 
 Given('I am browsing the catalog, which lists only the game', async ({ page, ctx }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator('#catalog-title-0')).toHaveAttribute('href', catalogGameUrl(ctx.catalogGameId));
 });
 
 Given("the catalog has rendered but the app's scripts have not loaded yet", async ({ page, ctx }) => {
   ctx.releaseAppBootstrap = await holdAppBootstrap(page);
-  await page.goto(AppUrls.catalog, { waitUntil: 'commit' });
+  await page.goto(APP_URLS.catalog, { waitUntil: 'commit' });
   await expect(page.locator('#catalog-title-0')).toBeVisible();
 });
 
@@ -378,38 +373,38 @@ When('I enter its title and genre before the page is interactive, then apply the
   await expect(page.locator('#catalog-search')).toHaveValue(ctx.searchTerm);
   await expect(page.locator('#genre')).toHaveValue(ctx.chosenGenre);
   await page.locator('#catalog-apply').click();
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.genre}=${ctx.chosenGenre}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.genre}=${ctx.chosenGenre}`));
 });
 
 When('I ask for media apps before the page is interactive', async ({ page, ctx }) => {
   expect(await dehydratedMarkersLeft(page), 'the page must still be server-rendered when the kind is chosen').toBeGreaterThan(NO_ELEMENTS);
-  await page.locator('#catalog-kind').selectOption(ContentKinds.mediaApp);
+  await page.locator('#catalog-kind').selectOption(CONTENT_KINDS.mediaApp);
   ctx.releaseAppBootstrap();
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.kind}=${ContentKinds.mediaApp}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.kind}=${CONTENT_KINDS.mediaApp}`));
 });
 
 When('I sort the catalog by price, dearest first, before the page is interactive', async ({ page, ctx }) => {
   expect(await dehydratedMarkersLeft(page), 'the page must still be server-rendered when the sort is chosen').toBeGreaterThan(NO_ELEMENTS);
   const priceSortedAnswer = waitForPriceSortedAnswer(page);
-  await page.locator('#catalog-sort').selectOption(catalogSortValue(CatalogSortFields.price, SortDirections.desc));
+  await page.locator('#catalog-sort').selectOption(catalogSortValue(CATALOG_SORT_FIELDS.price, SORT_DIRECTIONS.desc));
   ctx.releaseAppBootstrap();
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.sort}=${CatalogSortFields.price}`));
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.sortDir}=${SortDirections.desc}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.sort}=${CATALOG_SORT_FIELDS.price}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.sortDir}=${SORT_DIRECTIONS.desc}`));
   const answered = (await (await priceSortedAnswer).json()) as CatalogGamesBody;
   ctx.answeredGameIds = answered.games.map((game) => game.game_id);
 });
 
 Given('I am on the first catalog page', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator('#catalog-prev')).toBeDisabled();
   await expect(page.locator('#catalog-next')).toBeEnabled();
 });
 
 Given('I have chosen another catalog page size', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
+  await page.goto(APP_URLS.catalog);
   await expect(page.locator(CATALOG_TILES)).toHaveCount(CATALOG_PAGE_SIZE);
   await page.locator('#catalog-page-size').selectOption(String(CATALOG_CHOSEN_PAGE_SIZE));
-  await expect(page).toHaveURL(new RegExp(`${CatalogQueryParams.pageSize}=${CATALOG_CHOSEN_PAGE_SIZE}`));
+  await expect(page).toHaveURL(new RegExp(`${CATALOG_QUERY_PARAMS.pageSize}=${CATALOG_CHOSEN_PAGE_SIZE}`));
   await expect(page.locator(CATALOG_TILES)).toHaveCount(CATALOG_CHOSEN_PAGE_SIZE);
 });
 
@@ -419,7 +414,7 @@ Then('I see that game in the catalog', async ({ page, ctx }) => {
 });
 
 Then('I am not sent to sign in', ({ page }) => {
-  expect(page.url()).not.toContain(BffPaths.login);
+  expect(page.url()).not.toContain(BFF_PATHS.login);
 });
 
 Then('I see its RAWG and OpenCritic scores', async ({ page, ctx }) => {
@@ -433,7 +428,7 @@ Then('its PlayStation rating reads as a dash', async ({ page }) => {
 });
 
 Then("the page links to RAWG, as RAWG's terms require", async ({ page }) => {
-  await expect(page.locator('#rawg-attribution a')).toHaveAttribute('href', RawgConstants.home);
+  await expect(page.locator('#rawg-attribution a')).toHaveAttribute('href', RAWG_CONSTANTS.home);
 });
 
 Then('I see its OpenCritic score', async ({ page, ctx }) => {
@@ -459,19 +454,19 @@ Then('I am told the game was not found', async ({ page }) => {
 });
 
 Then('only the game in that genre is listed', async ({ page, ctx }) => {
-  await expect(page.locator(CATALOG_TILES)).toHaveCount(1);
+  await expect(page.locator(CATALOG_TILES)).toHaveCount(ONE_GAME);
   await expect(page.locator('#catalog-title-0')).toHaveAttribute('href', catalogGameUrl(ctx.catalogGameId));
 });
 
 Then('only the game is listed', async ({ page, ctx }) => {
   await expect(page.locator('#catalog-title-0')).toHaveAttribute('href', catalogGameUrl(ctx.catalogGameId));
-  await expect(page.locator(CATALOG_TILES)).toHaveCount(1);
+  await expect(page.locator(CATALOG_TILES)).toHaveCount(ONE_GAME);
 });
 
 Then('only the media app is listed, labelled as not a game', async ({ page, ctx }) => {
   await expect(page.locator('#catalog-title-0')).toHaveAttribute('href', catalogGameUrl(ctx.otherGameId));
   await expect(page.locator('#catalog-kind-0')).toBeVisible();
-  await expect(page.locator(CATALOG_TILES)).toHaveCount(1);
+  await expect(page.locator(CATALOG_TILES)).toHaveCount(ONE_GAME);
 });
 
 Then('the dear game is listed first', async ({ page, ctx }) => {
@@ -488,7 +483,7 @@ Then('I see it is free with a subscription', async ({ page }) => {
 
 Then('I see only the public collection holding it', async ({ page, ctx }) => {
   await expect(page.locator('#catalog-detail-collections')).toBeVisible();
-  await expect(page.locator('[id^="catalog-detail-collection-"]')).toHaveCount(1);
+  await expect(page.locator('[id^="catalog-detail-collection-"]')).toHaveCount(ONE_COLLECTION);
   await expect(page.locator('#catalog-detail-collection-0')).toHaveAttribute('data-definition-id', ctx.publicDefinitionId);
 });
 
@@ -540,9 +535,9 @@ Then('I am where I was in the catalog', async ({ page, ctx }) => {
   await expect(page.locator('#catalog-title-0')).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => window.history.scrollRestoration), {
-      message: `after Back the router, not the browser, must own restoration: history.scrollRestoration must become '${ROUTER_OWNED_SCROLL_RESTORATION}'`,
+      message: `after Back the router, not the browser, must own restoration: history.scrollRestoration must become '${ScrollRestorationModes.manual}'`,
     })
-    .toBe(ROUTER_OWNED_SCROLL_RESTORATION);
+    .toBe(ScrollRestorationModes.manual);
   await expect
     .poll(() => page.evaluate(() => Math.round(window.scrollY)), {
       message: `Back did not land within five pixels of the reader's ${readerPosition}px (${ctx.markersAtTheLeave} dehydrated markers were in the DOM when the reader left)`,

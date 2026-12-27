@@ -3,19 +3,23 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { CuratorService, LibraryQuery } from '../curator/curator.service';
-import { LibraryGameResponse, LibraryPageResponse, LibrarySortFields, ProfileLibraryGameResponse, ProfileLibraryPageResponse, PsPlusRotationSummaryResponse, RefreshScheduleResponse, SortDirections, TrophyProgressResponse } from '../curator/curator.models';
-import { RouteParams } from '../app/app-paths';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { LibraryGameResponse, LibraryPageResponse, LIBRARY_SORT_FIELDS, ProfileLibraryGameResponse, ProfileLibraryPageResponse, PsPlusRotationSummaryResponse, RefreshScheduleResponse, SORT_DIRECTIONS, TrophyProgressResponse } from '../curator/curator.models';
+import { ROUTE_PARAMS } from '../app/app-paths';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { LIBRARY_PAGE_SIZE } from './library.query';
 import { statusCodeOf } from '../shared/http-status';
 
 export { LIBRARY_PAGE_SIZE };
 
+const TROPHY_PROGRESS_FIELD = 'trophy_progress';
+
+const HIDDEN_COUNT_FIELD = 'hidden_count';
+
 export type ResolvedLibraryGame = LibraryGameResponse | ProfileLibraryGameResponse;
 
 export type ResolvedLibrary =
   | {
-      status: typeof ResolvedStatuses.ok;
+      status: typeof RESOLVED_STATUSES.ok;
       games: ResolvedLibraryGame[];
       total: number;
       genres: string[];
@@ -24,8 +28,8 @@ export type ResolvedLibrary =
       hiddenCount: number;
       psPlus: PsPlusRotationSummaryResponse | null;
     }
-  | { status: typeof ResolvedStatuses.forbidden }
-  | { status: typeof ResolvedStatuses.error };
+  | { status: typeof RESOLVED_STATUSES.forbidden }
+  | { status: typeof RESOLVED_STATUSES.error };
 
 interface ScheduleAndPsPlus {
   schedule: RefreshScheduleResponse | null;
@@ -48,23 +52,23 @@ function ownerScheduleAndPsPlus(curator: CuratorService): Observable<ScheduleAnd
 }
 
 export function trophyProgressOf(page: LibraryPageResponse | ProfileLibraryPageResponse): TrophyProgressResponse | null {
-  return 'trophy_progress' in page ? page.trophy_progress : null;
+  return TROPHY_PROGRESS_FIELD in page ? page.trophy_progress : null;
 }
 
 export function hiddenCountOf(page: LibraryPageResponse | ProfileLibraryPageResponse): number {
-  return 'hidden_count' in page ? page.hidden_count : 0;
+  return HIDDEN_COUNT_FIELD in page ? page.hidden_count : 0;
 }
 
 export const initialLibraryQuery: LibraryQuery = {
-  sort: LibrarySortFields.title,
-  sortDir: SortDirections.asc,
+  sort: LIBRARY_SORT_FIELDS.title,
+  sortDir: SORT_DIRECTIONS.asc,
   limit: LIBRARY_PAGE_SIZE,
   offset: 0,
 };
 
 export const libraryResolver: ResolveFn<ResolvedLibrary> = (route: ActivatedRouteSnapshot) => {
   const curator = inject(CuratorService);
-  const sub = route.paramMap.get(RouteParams.sub);
+  const sub = route.paramMap.get(ROUTE_PARAMS.sub);
 
   const games =
     sub !== null ? curator.getUserLibrary(sub, initialLibraryQuery) : curator.getLibrary(initialLibraryQuery);
@@ -77,7 +81,7 @@ export const libraryResolver: ResolveFn<ResolvedLibrary> = (route: ActivatedRout
   return forkJoin({ games, genres, scheduleAndPsPlus }).pipe(
     map(
       (data): ResolvedLibrary => ({
-        status: ResolvedStatuses.ok,
+        status: RESOLVED_STATUSES.ok,
         games: data.games.games,
         total: data.games.total,
         genres: data.genres.genres,
@@ -88,7 +92,7 @@ export const libraryResolver: ResolveFn<ResolvedLibrary> = (route: ActivatedRout
       }),
     ),
     catchError((err: HttpErrorResponse) =>
-      of<ResolvedLibrary>(statusCodeOf(err) === HttpStatusCode.Forbidden ? { status: ResolvedStatuses.forbidden } : { status: ResolvedStatuses.error }),
+      of<ResolvedLibrary>(statusCodeOf(err) === HttpStatusCode.Forbidden ? { status: RESOLVED_STATUSES.forbidden } : { status: RESOLVED_STATUSES.error }),
     ),
   );
 };

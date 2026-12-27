@@ -1,17 +1,17 @@
-export const SortDirections = {
+export const SORT_DIRECTIONS = {
   asc: 'asc',
   desc: 'desc',
 } as const;
 
-export type SortDirection = (typeof SortDirections)[keyof typeof SortDirections];
+export type SortDirection = (typeof SORT_DIRECTIONS)[keyof typeof SORT_DIRECTIONS];
 
-export const AaaTiers = {
+export const AAA_TIERS = {
   aaa: 'AAA',
   aa: 'AA',
   indie: 'Indie',
 } as const;
 
-export const ContentKinds = {
+export const CONTENT_KINDS = {
   game: 'game',
   mediaApp: 'media_app',
   addOn: 'add_on',
@@ -21,13 +21,13 @@ export const ContentKinds = {
   subscription: 'subscription',
 } as const;
 
-export type ContentKind = (typeof ContentKinds)[keyof typeof ContentKinds];
+export type ContentKind = (typeof CONTENT_KINDS)[keyof typeof CONTENT_KINDS];
 
 export const ALL_CATALOG_KINDS = 'all';
 
 export type CatalogKind = ContentKind | typeof ALL_CATALOG_KINDS;
 
-export const LibrarySortFields = {
+export const LIBRARY_SORT_FIELDS = {
   title: 'title',
   genre: 'genre',
   rawgRating: 'rawg_rating',
@@ -36,14 +36,14 @@ export const LibrarySortFields = {
   percentCompleted: 'percent_completed',
 } as const;
 
-export type LibrarySortField = (typeof LibrarySortFields)[keyof typeof LibrarySortFields];
+export type LibrarySortField = (typeof LIBRARY_SORT_FIELDS)[keyof typeof LIBRARY_SORT_FIELDS];
 
-export const CatalogSortFields = {
+export const CATALOG_SORT_FIELDS = {
   title: 'title',
   price: 'price',
 } as const;
 
-export type CatalogSortField = (typeof CatalogSortFields)[keyof typeof CatalogSortFields];
+export type CatalogSortField = (typeof CATALOG_SORT_FIELDS)[keyof typeof CATALOG_SORT_FIELDS];
 
 export interface CatalogPriceResponse {
   is_free: boolean | null;
@@ -93,14 +93,14 @@ export interface CatalogGenresResponse {
   genres: string[];
 }
 
-export const CollectionKinds = {
+export const COLLECTION_KINDS = {
   filterList: 'filter_list',
   capacityFill: 'capacity_fill',
 } as const;
 
-export type CollectionKind = (typeof CollectionKinds)[keyof typeof CollectionKinds];
+export type CollectionKind = (typeof COLLECTION_KINDS)[keyof typeof COLLECTION_KINDS];
 
-export const ConsolePlatforms = {
+export const CONSOLE_PLATFORMS = {
   ps5: 'PS5',
   ps4: 'PS4',
   ps3: 'PS3',
@@ -110,16 +110,16 @@ export const ConsolePlatforms = {
   ps1: 'PS1',
 } as const;
 
-export type ConsolePlatform = (typeof ConsolePlatforms)[keyof typeof ConsolePlatforms];
+export type ConsolePlatform = (typeof CONSOLE_PLATFORMS)[keyof typeof CONSOLE_PLATFORMS];
 
-export const CONSOLE_PLATFORM_OPTIONS: readonly ConsolePlatform[] = Object.values(ConsolePlatforms);
+export const CONSOLE_PLATFORM_OPTIONS: readonly ConsolePlatform[] = Object.values(CONSOLE_PLATFORMS);
 
-export const StorageKinds = {
+export const STORAGE_KINDS = {
   m2: 'm2',
   usb: 'usb',
 } as const;
 
-export type StorageKind = (typeof StorageKinds)[keyof typeof StorageKinds];
+export type StorageKind = (typeof STORAGE_KINDS)[keyof typeof STORAGE_KINDS];
 
 export interface CollectionSpecRequest {
   kind: string;
@@ -135,7 +135,7 @@ export interface CollectionSpecRequest {
   install_target_console_id?: string | null;
 }
 
-export const SizeSources = {
+export const SIZE_SOURCES = {
   measured: 'measured',
   download: 'download',
   estimated: 'estimated',
@@ -143,9 +143,7 @@ export const SizeSources = {
   default: 'default',
 } as const;
 
-export type SizeSource = (typeof SizeSources)[keyof typeof SizeSources];
-
-export const UNMEASURED_SIZE_SOURCE: SizeSource = SizeSources.default;
+export type SizeSource = (typeof SIZE_SOURCES)[keyof typeof SIZE_SOURCES];
 
 export interface IgnoredFilterResponse {
   filter: string;
@@ -155,9 +153,9 @@ export interface IgnoredFilterResponse {
 export interface CollectionGameResponse {
   game_id: string;
   title: string;
-  genre: string;
+  genre: string | null;
   aaa_tier: string | null;
-  franchise: string;
+  franchise: string | null;
   composite_score: number | null;
   rank_score: number;
   size_gb: number;
@@ -188,13 +186,13 @@ export interface UpdateDefinitionRequest {
   game_ids?: string[];
 }
 
-export const CollectionVisibilities = {
+export const COLLECTION_VISIBILITIES = {
   private: 'private',
   unlisted: 'unlisted',
   public: 'public',
 } as const;
 
-export type CollectionVisibility = (typeof CollectionVisibilities)[keyof typeof CollectionVisibilities];
+export type CollectionVisibility = (typeof COLLECTION_VISIBILITIES)[keyof typeof COLLECTION_VISIBILITIES];
 
 export interface VisibilityUpdateRequest {
   visibility: CollectionVisibility;
@@ -239,7 +237,7 @@ export interface DefinitionDetailResponse extends DefinitionResponse {
   items: CollectionItemResponse[];
 }
 
-export const CollectionItemSortFields = {
+export const COLLECTION_ITEM_SORT_FIELDS = {
   rank: 'rank',
   title: 'title',
   criticalScore: 'critical_score',
@@ -247,7 +245,7 @@ export const CollectionItemSortFields = {
   psnRating: 'psn_rating',
 } as const;
 
-export type CollectionItemSortField = (typeof CollectionItemSortFields)[keyof typeof CollectionItemSortFields];
+export type CollectionItemSortField = (typeof COLLECTION_ITEM_SORT_FIELDS)[keyof typeof COLLECTION_ITEM_SORT_FIELDS];
 
 export interface CollectionItemsPageResponse {
   items: CollectionItemResponse[];
@@ -303,48 +301,48 @@ export interface LibraryRefreshStatusResponse {
   result_summary: LibraryRefreshResultSummary | null;
 }
 
-export const LibraryEntrySources = {
+export const LIBRARY_ENTRY_SOURCES = {
   psn: 'psn',
   manual: 'manual',
 } as const;
 
-export type LibraryEntrySource = (typeof LibraryEntrySources)[keyof typeof LibraryEntrySources];
+export type LibraryEntrySource = (typeof LIBRARY_ENTRY_SOURCES)[keyof typeof LIBRARY_ENTRY_SOURCES];
 
-export const TrophyMatches = {
+export const TROPHY_MATCHES = {
   matched: 'matched',
   unmatched: 'unmatched',
   notAttempted: 'not_attempted',
 } as const;
 
-export type TrophyMatch = (typeof TrophyMatches)[keyof typeof TrophyMatches];
+export type TrophyMatch = (typeof TROPHY_MATCHES)[keyof typeof TROPHY_MATCHES];
 
-export const TrophyProgressStates = {
+export const TROPHY_PROGRESS_STATES = {
   off: 'off',
   pending: 'pending',
   on: 'on',
 } as const;
 
-export type TrophyProgressState = (typeof TrophyProgressStates)[keyof typeof TrophyProgressStates];
+export type TrophyProgressState = (typeof TROPHY_PROGRESS_STATES)[keyof typeof TROPHY_PROGRESS_STATES];
 
-export const TrophyProgressReasons = {
+export const TROPHY_PROGRESS_REASONS = {
   noLink: 'no_link',
   harvestOff: 'harvest_off',
   neverRefreshed: 'never_refreshed',
 } as const;
 
-export type TrophyProgressReason = (typeof TrophyProgressReasons)[keyof typeof TrophyProgressReasons];
+export type TrophyProgressReason = (typeof TROPHY_PROGRESS_REASONS)[keyof typeof TROPHY_PROGRESS_REASONS];
 
 export interface TrophyProgressResponse {
   state: TrophyProgressState;
   reason: TrophyProgressReason | null;
 }
 
-export const LibraryHiddenFilters = {
+export const LIBRARY_HIDDEN_FILTERS = {
   exclude: 'exclude',
   only: 'only',
 } as const;
 
-export type LibraryHiddenFilter = (typeof LibraryHiddenFilters)[keyof typeof LibraryHiddenFilters];
+export type LibraryHiddenFilter = (typeof LIBRARY_HIDDEN_FILTERS)[keyof typeof LIBRARY_HIDDEN_FILTERS];
 
 export interface LibraryGameResponse {
   game_id: string;
@@ -384,12 +382,12 @@ export interface StoreSearchResultResponse {
   is_free: boolean | null;
 }
 
-export const StoreUnavailableReasons = {
+export const STORE_UNAVAILABLE_REASONS = {
   noPsnLink: 'no_psn_link',
   psnAuthFailed: 'psn_auth_failed',
 } as const;
 
-export type StoreUnavailableReason = (typeof StoreUnavailableReasons)[keyof typeof StoreUnavailableReasons];
+export type StoreUnavailableReason = (typeof STORE_UNAVAILABLE_REASONS)[keyof typeof STORE_UNAVAILABLE_REASONS];
 
 export interface ManualCandidatesResponse {
   catalog: GameSummaryResponse[];
@@ -475,7 +473,7 @@ export interface PsnPreferencesResponse {
   allow_chat_writes: boolean;
 }
 
-export const PsnPreferenceKeys = {
+export const PSN_PREFERENCE_KEYS = {
   harvestTrophies: 'harvest_trophies',
   harvestIdentity: 'harvest_identity',
   harvestPresence: 'harvest_presence',
@@ -539,13 +537,13 @@ export interface DevicesResponse {
   devices: DeviceResponse[];
 }
 
-export const AccountActionOutcomes = {
+export const ACCOUNT_ACTION_OUTCOMES = {
   started: 'started',
   completed: 'completed',
   failed: 'failed',
 } as const;
 
-export type AccountActionOutcome = (typeof AccountActionOutcomes)[keyof typeof AccountActionOutcomes];
+export type AccountActionOutcome = (typeof ACCOUNT_ACTION_OUTCOMES)[keyof typeof ACCOUNT_ACTION_OUTCOMES];
 
 export interface AccountActionResponse {
   action: string;
@@ -566,7 +564,7 @@ export interface ProfileSettingsResponse {
   show_identity: boolean;
 }
 
-export const ProfileSettingKeys = {
+export const PROFILE_SETTING_KEYS = {
   isPublic: 'is_public',
   showLibrary: 'show_library',
   showCollections: 'show_collections',
@@ -576,13 +574,13 @@ export const ProfileSettingKeys = {
 
 export type ProfileSettingsRequest = ProfileSettingsResponse;
 
-export const RefreshCadences = {
+export const REFRESH_CADENCES = {
   daily: 'daily',
   weekly: 'weekly',
   monthly: 'monthly',
 } as const;
 
-export const JobStatuses = {
+export const JOB_STATUSES = {
   queued: 'queued',
   running: 'running',
   succeeded: 'succeeded',
@@ -591,14 +589,14 @@ export const JobStatuses = {
   rateLimited: 'rate_limited',
 } as const;
 
-export type JobStatus = (typeof JobStatuses)[keyof typeof JobStatuses];
+export type JobStatus = (typeof JOB_STATUSES)[keyof typeof JOB_STATUSES];
 
-export const SchedulePausedReasons = {
+export const SCHEDULE_PAUSED_REASONS = {
   psnLinkExpired: 'psn-link-expired',
   tooManyConsecutiveFailures: 'too-many-consecutive-failures',
 } as const;
 
-export type RefreshCadence =(typeof RefreshCadences)[keyof typeof RefreshCadences];
+export type RefreshCadence =(typeof REFRESH_CADENCES)[keyof typeof REFRESH_CADENCES];
 
 export interface RefreshScheduleResponse {
   cadence: RefreshCadence;
@@ -614,12 +612,12 @@ export interface RefreshScheduleRequest {
   ps_plus_watch: boolean;
 }
 
-export const PsPlusTiers = {
+export const PS_PLUS_TIERS = {
   extra: 'extra',
   premium: 'premium',
 } as const;
 
-export type PsPlusTier = (typeof PsPlusTiers)[keyof typeof PsPlusTiers];
+export type PsPlusTier = (typeof PS_PLUS_TIERS)[keyof typeof PS_PLUS_TIERS];
 
 export interface PsPlusTitleResponse {
   title_id: string;
@@ -775,14 +773,14 @@ export interface ConsoleResponse {
   device_link: ConsoleDeviceLinkResponse | null;
 }
 
-export const ConsoleDeviceLinkStates = {
+export const CONSOLE_DEVICE_LINK_STATES = {
   linked: 'linked',
   deviceDeactivated: 'device_deactivated',
   deviceMissing: 'device_missing',
   notChecked: 'not_checked',
 } as const;
 
-export type ConsoleDeviceLinkState = (typeof ConsoleDeviceLinkStates)[keyof typeof ConsoleDeviceLinkStates];
+export type ConsoleDeviceLinkState = (typeof CONSOLE_DEVICE_LINK_STATES)[keyof typeof CONSOLE_DEVICE_LINK_STATES];
 
 export interface ConsoleDeviceLinkResponse {
   device_id: string;

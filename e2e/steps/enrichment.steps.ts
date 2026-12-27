@@ -1,24 +1,22 @@
 import { expect, type Page } from '@playwright/test';
 import { newId, newText } from '@crgolden/modules/testing';
-import { applyAuthRoutes, DEFAULT_E2E_SUB, signInAsAdmin } from '../fixtures.js';
-import { CuratorApi } from '../../src/curator/curator-api';
-import { AppUrls } from '../../src/app/app-paths';
-import { JobStatuses } from '../../src/curator/curator.models';
-import { HttpMethods } from '../../src/bff/http-headers';
+import { E2E_CONTRACT, applyAuthRoutes, signInAsAdmin } from '../fixtures.js';
+import { CURATOR_API } from '../../src/curator/curator-api';
+import { APP_URLS } from '../../src/app/app-paths';
+import { JOB_STATUSES } from '../../src/curator/curator.models';
+import { HTTP_METHODS } from '../../src/bff/http-headers';
 import { Given, Then, When } from './fixtures.js';
 
-const START_PATH = CuratorApi.enrichmentRuns;
-const LATEST_PATH = CuratorApi.enrichmentRunsLatest;
 const NO_ELEMENTS = 0;
 const NO_RUNS = 0;
 const ONE_RUN = 1;
-const POLLS_THROUGH_A_RUNNING_RUN_TO_ITS_END = [JobStatuses.running, JobStatuses.succeeded].length;
+const POLLS_THROUGH_A_RUNNING_RUN_TO_ITS_END = [JOB_STATUSES.running, JOB_STATUSES.succeeded].length;
 
 function isRunPoll(method: string, path: string): boolean {
-  return method === HttpMethods.get && path.startsWith(`${START_PATH}/`) && path !== LATEST_PATH;
+  return method === HTTP_METHODS.get && path.startsWith(`${CURATOR_API.enrichmentRuns}/`) && path !== CURATOR_API.enrichmentRunsLatest;
 }
 
-const TERMINAL_STATUSES: readonly string[] = [JobStatuses.succeeded, JobStatuses.failed, JobStatuses.cancelled];
+const TERMINAL_STATUSES: readonly string[] = [JOB_STATUSES.succeeded, JOB_STATUSES.failed, JOB_STATUSES.cancelled];
 
 function runEnds(page: Page): Promise<unknown> {
   return page.waitForResponse(async (response) => {
@@ -31,17 +29,17 @@ function runEnds(page: Page): Promise<unknown> {
 }
 
 Given('I am signed in as an administrator the catalog service does not recognise', async ({ page }) => {
-  await applyAuthRoutes(page, { sub: DEFAULT_E2E_SUB });
+  await applyAuthRoutes(page, { sub: E2E_CONTRACT.defaultSub });
   await signInAsAdmin(page);
 });
 
 Given('I am signed in as an administrator', async ({ page, store, ctx }) => {
   await store.seedAdmin();
-  await applyAuthRoutes(page, { sub: DEFAULT_E2E_SUB });
+  await applyAuthRoutes(page, { sub: E2E_CONTRACT.defaultSub });
   await signInAsAdmin(page);
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (request.method() === HttpMethods.post && path === START_PATH) {
+    if (request.method() === HTTP_METHODS.post && path === CURATOR_API.enrichmentRuns) {
       ctx.enrichmentStarts += 1;
     }
     if (isRunPoll(request.method(), path)) {
@@ -51,25 +49,25 @@ Given('I am signed in as an administrator', async ({ page, store, ctx }) => {
 });
 
 Given('the next run will fail', async ({ store }) => {
-  await store.setEnrichmentRunOutcome(JobStatuses.failed, newText());
+  await store.setEnrichmentRunOutcome(JOB_STATUSES.failed, newText());
 });
 
 Given('the latest enrichment run was cancelled', async ({ store, ctx }) => {
   ctx.enrichmentRunId = newId();
-  await store.seedEnrichmentRun({ run_id: ctx.enrichmentRunId, status: JobStatuses.cancelled });
+  await store.seedEnrichmentRun({ run_id: ctx.enrichmentRunId, status: JOB_STATUSES.cancelled });
 });
 
 Given('the latest enrichment run failed', async ({ store, ctx }) => {
   ctx.enrichmentRunId = newId();
-  await store.seedEnrichmentRun({ run_id: ctx.enrichmentRunId, status: JobStatuses.failed, error: newText() });
+  await store.seedEnrichmentRun({ run_id: ctx.enrichmentRunId, status: JOB_STATUSES.failed, error: newText() });
 });
 
 When('I open enrichment runs', async ({ page }) => {
-  await page.goto(AppUrls.adminEnrichment);
+  await page.goto(APP_URLS.adminEnrichment);
 });
 
 When('I start a run and back out of the confirmation', async ({ page }) => {
-  await page.goto(AppUrls.adminEnrichment);
+  await page.goto(APP_URLS.adminEnrichment);
   await expect(page.locator('#enrichment-no-run')).toBeVisible();
   await page.locator('#enrichment-start').click();
   await expect(
@@ -80,7 +78,7 @@ When('I start a run and back out of the confirmation', async ({ page }) => {
 });
 
 When('I start a run and confirm it', async ({ page }) => {
-  await page.goto(AppUrls.adminEnrichment);
+  await page.goto(APP_URLS.adminEnrichment);
   await expect(page.locator('#enrichment-no-run')).toBeVisible();
   await page.locator('#enrichment-start').click();
   await expect(page.locator('#enrichment-confirm')).toBeVisible();
@@ -90,7 +88,7 @@ When('I start a run and confirm it', async ({ page }) => {
 });
 
 Then('I am back on the home page', async ({ page }) => {
-  await page.waitForURL((url) => url.pathname === AppUrls.home);
+  await page.waitForURL((url) => url.pathname === APP_URLS.home);
 });
 
 Then('I am offered no way to start a run', async ({ page }) => {
@@ -126,7 +124,7 @@ Then('no run was started, even after a reload', async ({ page, ctx }) => {
 });
 
 Then('I see the run succeeded', async ({ page }) => {
-  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JobStatuses.succeeded);
+  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JOB_STATUSES.succeeded);
   await expect(page.locator('#enrichment-confirm-prompt')).toHaveCount(NO_ELEMENTS);
 });
 
@@ -139,7 +137,7 @@ Then('exactly one run was started and followed while it ran', ({ ctx }) => {
 });
 
 Then('I see the run failed, with its error', async ({ page }) => {
-  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JobStatuses.failed);
+  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JOB_STATUSES.failed);
   await expect(page.locator('#enrichment-run-error'), 'the run failed and the operator was not told why').toBeVisible();
   await expect(
     page.locator('#enrichment-run-cancelled'),
@@ -156,13 +154,13 @@ Then('the run was followed while it ran', ({ ctx }) => {
 
 Then('I see that run was cancelled, and what it left behind', async ({ page, ctx }) => {
   await expect(page.locator('#enrichment-run-id')).toHaveAttribute('data-run-id', ctx.enrichmentRunId);
-  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JobStatuses.cancelled);
+  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JOB_STATUSES.cancelled);
   await expect(page.locator('#enrichment-run-cancelled')).toBeVisible();
 });
 
 Then('I see that run failed, with its error', async ({ page, ctx }) => {
   await expect(page.locator('#enrichment-run-id')).toHaveAttribute('data-run-id', ctx.enrichmentRunId);
-  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JobStatuses.failed);
+  await expect(page.locator('#enrichment-run-status')).toHaveAttribute('data-status', JOB_STATUSES.failed);
   await expect(page.locator('#enrichment-run-error')).toBeVisible();
   await expect(
     page.locator('#enrichment-run-cancelled'),

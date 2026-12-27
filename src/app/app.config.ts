@@ -13,6 +13,10 @@ import { appInterceptor } from './app.interceptor';
 import { provideBrowserScrollRestorationWhenLeavingTheDocument } from '@crgolden/modules/angular';
 import { AuthService } from '../auth/auth.service';
 
+const SCROLLING_ENABLED = 'enabled';
+
+const ICON_SIZE = '1.5rem';
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
@@ -21,10 +25,10 @@ export const appConfig: ApplicationConfig = {
       withNoIncrementalHydration(),
       withHttpTransferCacheOptions({ includeRequestsWithCredentials: true, includeRequestsWithAuthHeaders: true }),
     ),
-    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' })),
+    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: SCROLLING_ENABLED, anchorScrolling: SCROLLING_ENABLED })),
     provideBrowserScrollRestorationWhenLeavingTheDocument(),
     provideHttpClient(withInterceptors([appInterceptor])),
     provideAppInitializer(() => inject(AuthService).initialize()),
-    provideNgIconsConfig({ size: '1.5rem' }),
+    provideNgIconsConfig({ size: ICON_SIZE }),
   ],
 };

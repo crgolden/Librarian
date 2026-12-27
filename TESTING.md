@@ -33,7 +33,8 @@ branches on `matchMedia`. Both projects pin `timezoneId: 'UTC'`.
   `src/test-setup-resources.browser.ts` resolves every component's `templateUrl` from an `import.meta.glob`
   map and throws on a duplicate basename. A spec that calls `overrideComponent` calls
   `resolveTestComponentResources()` again after `compileComponents()`, because the override re-queues the
-  template.
+  template. The jsdom project's `src/test-setup.ts` resolves the same files from disk, read by
+  `src/test-setup-resources.io.ts`.
 - **A page is measured inside the app shell**, since the rail takes its width: `provideRouter` with one
   route whose `data` holds the resolved payload (typed with `satisfies` against the resolver's own type,
   because `Data` accepts anything), the real `AuthService` fed a session through
@@ -273,7 +274,7 @@ against the mock authority on first use:
    So:
    - **`signInAsAdmin(page)`** supplies the OIDC `curator.admin` claim that `adminGuard` reads. Without
      it the route does not activate.
-   - **`store.seedAdmin()`** (`POST ControlRoutes.admin`) sets the *mock Curator's* own `isAdmin`, which is what
+   - **`store.seedAdmin()`** (`POST CONTROL_ROUTES.admin`) sets the *mock Curator's* own `isAdmin`, which is what
      the `/enrichment/runs*` routes gate on. Without it the route activates and renders
      "Unable to load the latest enrichment run" — **a green-looking page that tested nothing.**
 
@@ -310,7 +311,7 @@ Playwright route mocks; no real OIDC provider or Curator is contacted.
 **Curator is mocked as a real HTTP server rather than with `page.route()`, and it has to be.**
 `page.route()` intercepts *browser* requests only; the calls to Curator are outbound `fetch` calls made
 by the Node SSR/BFF process, which Playwright never sees. So `e2e/mocks/curator.ts` serves the real
-route shapes over HTTP and tests drive its state through the control API (`ControlRoutes`). It mounts those
+route shapes over HTTP and tests drive its state through the control API (`CONTROL_ROUTES`). It mounts those
 routes with **no path prefix**, because `curatorProxy` resolves the upstream path from `req.url`, which
 Express has already stripped of the `/curator/api` mount point.
 

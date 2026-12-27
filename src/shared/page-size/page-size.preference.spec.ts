@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PAGE_SIZE_STORAGE_PREFIX, pageSizeChoicesUpTo, readPageSize, writePageSize } from './page-size.preference';
-import { environment } from '../../environments/environment';
-import { newId, newText, randomIntBetween } from '@crgolden/modules/testing';
+import { ENVIRONMENT } from '../../environments/environment';
+import { newId, newPositiveBelow, newText, randomIntBetween } from '@crgolden/modules/testing';
 
-const SMALLEST_CHOICE = Math.min(...environment.pageSizeChoices);
-const LARGEST_CHOICE = Math.max(...environment.pageSizeChoices);
+const SMALLEST_CHOICE = Math.min(...ENVIRONMENT.pageSizeChoices);
+const LARGEST_CHOICE = Math.max(...ENVIRONMENT.pageSizeChoices);
 
 describe('page size preference', () => {
   beforeEach(() => {
@@ -15,12 +15,12 @@ describe('page size preference', () => {
     const ceiling = randomIntBetween(SMALLEST_CHOICE, LARGEST_CHOICE);
     const choices = pageSizeChoicesUpTo(ceiling, SMALLEST_CHOICE);
 
-    expect(choices.length).toBeGreaterThan(0);
+    expect(choices).not.toHaveLength(0);
     expect(Math.max(...choices)).toBeLessThanOrEqual(ceiling);
   });
 
   it('keeps the fallback selectable even when it is not one of the standard choices', () => {
-    const fallback = randomIntBetween(1, SMALLEST_CHOICE);
+    const fallback = newPositiveBelow(SMALLEST_CHOICE);
     const choices = pageSizeChoicesUpTo(LARGEST_CHOICE, fallback);
 
     expect(choices).toContain(fallback);

@@ -4,13 +4,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { AdminEnrichmentComponent } from './admin-enrichment.component';
 import { ResolvedEnrichmentRun } from './admin-enrichment.resolver';
-import { EnrichmentPassSummary, EnrichmentRunStatusResponse, JobStatuses } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
-import { RouteDataKeys } from '../app/app-paths';
+import { EnrichmentPassSummary, EnrichmentRunStatusResponse, JOB_STATUSES } from '../curator/curator.models';
+import { CURATOR_API } from '../curator/curator-api';
+import { ROUTE_DATA_KEYS } from '../app/app-paths';
 import { LATEST_RUN_LOAD_ERROR, LOST_RUN_ERROR } from './admin-enrichment.messages';
-import { ResolvedStatuses } from '../shared/resolved-status';
-import { environment } from '../environments/environment';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { ENVIRONMENT } from '../environments/environment';
 import { newCount, newId, newText } from '@crgolden/modules/testing';
+
+const NO_TITLES = 0;
 
 const STARTED_RUN_ID = newId();
 const CANCELLED_RUN_ID = newId();
@@ -36,7 +38,7 @@ function enrichmentPass(counts: PassCounts): EnrichmentPassSummary {
 function runWith(enrichment: EnrichmentPassSummary): EnrichmentRunStatusResponse {
   return {
     run_id: newId(),
-    status: JobStatuses.succeeded,
+    status: JOB_STATUSES.succeeded,
     error: null,
     result_summary: { enrichment },
   };
@@ -59,14 +61,14 @@ describe('AdminEnrichmentComponent', () => {
     vi.useRealTimers();
   });
 
-  function create(resolved: ResolvedEnrichmentRun = { status: ResolvedStatuses.none }): ComponentFixture<AdminEnrichmentComponent> {
+  function create(resolved: ResolvedEnrichmentRun = { status: RESOLVED_STATUSES.none }): ComponentFixture<AdminEnrichmentComponent> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AdminEnrichmentComponent],
       providers: [
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { data: { [RouteDataKeys.latestRun]: resolved } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { [ROUTE_DATA_KEYS.latestRun]: resolved } } } },
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -84,7 +86,7 @@ describe('AdminEnrichmentComponent', () => {
   }
 
   it('shows "no run yet" (not an error) when no run has ever been started', () => {
-    const fixture = create({ status: ResolvedStatuses.none });
+    const fixture = create({ status: RESOLVED_STATUSES.none });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#enrichment-no-run')).not.toBeNull();
@@ -93,7 +95,7 @@ describe('AdminEnrichmentComponent', () => {
   });
 
   it('shows an error message when the resolver could not load the latest run', () => {
-    const fixture = create({ status: ResolvedStatuses.error });
+    const fixture = create({ status: RESOLVED_STATUSES.error });
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(LATEST_RUN_LOAD_ERROR);
   });
@@ -102,7 +104,7 @@ describe('AdminEnrichmentComponent', () => {
     const counts: PassCounts = { processed: newCount(), remaining: newCount() };
     const run: EnrichmentRunStatusResponse = {
       run_id: newId(),
-      status: JobStatuses.succeeded,
+      status: JOB_STATUSES.succeeded,
       error: null,
       result_summary: {
         opencritic_cache_refresh: { status: newText(), games_fetched: newCount() },
@@ -111,7 +113,7 @@ describe('AdminEnrichmentComponent', () => {
         enrichment: enrichmentPass(counts),
       },
     };
-    const fixture = create({ status: ResolvedStatuses.ok, run });
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run });
 
     const compiled: HTMLElement = fixture.nativeElement;
     const text = compiled.textContent;
@@ -128,7 +130,7 @@ describe('AdminEnrichmentComponent', () => {
       rawg: newCount(),
       opencritic: newCount(),
     };
-    const fixture = create({ status: ResolvedStatuses.ok, run: runWith(enrichmentPass(counts)) });
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run: runWith(enrichmentPass(counts)) });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#enrichment-processed-count')?.textContent).toContain(
@@ -148,7 +150,7 @@ describe('AdminEnrichmentComponent', () => {
       opencritic: newCount(),
       psn: newCount(),
     };
-    const fixture = create({ status: ResolvedStatuses.ok, run: runWith(enrichmentPass(counts)) });
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run: runWith(enrichmentPass(counts)) });
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#enrichment-provider-gains')?.textContent).toContain(
       `PSN ${counts.psn}`,
@@ -156,8 +158,8 @@ describe('AdminEnrichmentComponent', () => {
   });
 
   it('calls out a run that processed every game and stored nothing', () => {
-    const counts: PassCounts = { processed: newCount(), remaining: 0, rawg: 0, opencritic: 0 };
-    const fixture = create({ status: ResolvedStatuses.ok, run: runWith(enrichmentPass(counts)) });
+    const counts: PassCounts = { processed: newCount(), remaining: NO_TITLES, rawg: NO_TITLES, opencritic: NO_TITLES };
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run: runWith(enrichmentPass(counts)) });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#enrichment-processed-count')?.textContent).toContain(
@@ -168,7 +170,7 @@ describe('AdminEnrichmentComponent', () => {
 
   it('claims nothing about provider gains when the payload carries no per-provider counts', () => {
     const counts: PassCounts = { processed: newCount(), remaining: newCount() };
-    const fixture = create({ status: ResolvedStatuses.ok, run: runWith(enrichmentPass(counts)) });
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run: runWith(enrichmentPass(counts)) });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#enrichment-processed-count')).not.toBeNull();
@@ -177,7 +179,7 @@ describe('AdminEnrichmentComponent', () => {
   });
 
   it('renders no enrichment counts at all when the pass reports neither', () => {
-    const fixture = create({ status: ResolvedStatuses.ok, run: runWith({ status: newText() }) });
+    const fixture = create({ status: RESOLVED_STATUSES.ok, run: runWith({ status: newText() }) });
 
     const compiled: HTMLElement = fixture.nativeElement;
     expect(compiled.querySelector('#enrichment-processed-count')).toBeNull();
@@ -192,13 +194,13 @@ describe('AdminEnrichmentComponent', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('#enrichment-confirm-prompt')).not.toBeNull();
-    httpMock.expectNone(CuratorApi.enrichmentRuns);
+    httpMock.expectNone(CURATOR_API.enrichmentRuns);
 
     clickButton(compiled, '#enrichment-cancel');
     fixture.detectChanges();
 
     expect(compiled.querySelector('#enrichment-confirm-prompt')).toBeNull();
-    httpMock.expectNone(CuratorApi.enrichmentRuns);
+    httpMock.expectNone(CURATOR_API.enrichmentRuns);
   });
 
   it('starts a run on confirm and polls until succeeded', async () => {
@@ -210,26 +212,26 @@ describe('AdminEnrichmentComponent', () => {
     clickButton(compiled, '#enrichment-confirm');
     fixture.detectChanges();
 
-    httpMock.expectOne(CuratorApi.enrichmentRuns).flush({ run_id: STARTED_RUN_ID });
+    httpMock.expectOne(CURATOR_API.enrichmentRuns).flush({ run_id: STARTED_RUN_ID });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.enrichmentRunsByRunId(STARTED_RUN_ID))
-      .flush({ run_id: STARTED_RUN_ID, status: JobStatuses.running, error: null, result_summary: null });
+      .expectOne(CURATOR_API.enrichmentRunsByRunId(STARTED_RUN_ID))
+      .flush({ run_id: STARTED_RUN_ID, status: JOB_STATUSES.running, error: null, result_summary: null });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.enrichmentRunsByRunId(STARTED_RUN_ID))
-      .flush({ run_id: STARTED_RUN_ID, status: JobStatuses.succeeded, error: null, result_summary: null });
+      .expectOne(CURATOR_API.enrichmentRunsByRunId(STARTED_RUN_ID))
+      .flush({ run_id: STARTED_RUN_ID, status: JOB_STATUSES.succeeded, error: null, result_summary: null });
     fixture.detectChanges();
 
     expect(compiled.textContent).toContain(STARTED_RUN_ID);
-    expect(compiled.textContent).toContain(JobStatuses.succeeded);
+    expect(compiled.textContent).toContain(JOB_STATUSES.succeeded);
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
-    httpMock.expectNone(CuratorApi.enrichmentRunsByRunId(STARTED_RUN_ID));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
+    httpMock.expectNone(CURATOR_API.enrichmentRunsByRunId(STARTED_RUN_ID));
   });
 
   it('stops polling a cancelled run and explains the terminal state', async () => {
@@ -241,19 +243,19 @@ describe('AdminEnrichmentComponent', () => {
     clickButton(compiled, '#enrichment-confirm');
     fixture.detectChanges();
 
-    httpMock.expectOne(CuratorApi.enrichmentRuns).flush({ run_id: CANCELLED_RUN_ID });
+    httpMock.expectOne(CURATOR_API.enrichmentRuns).flush({ run_id: CANCELLED_RUN_ID });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
     httpMock
-      .expectOne(CuratorApi.enrichmentRunsByRunId(CANCELLED_RUN_ID))
-      .flush({ run_id: CANCELLED_RUN_ID, status: JobStatuses.cancelled, error: null, result_summary: null });
+      .expectOne(CURATOR_API.enrichmentRunsByRunId(CANCELLED_RUN_ID))
+      .flush({ run_id: CANCELLED_RUN_ID, status: JOB_STATUSES.cancelled, error: null, result_summary: null });
     fixture.detectChanges();
 
     expect(compiled.querySelector('#enrichment-run-cancelled')).not.toBeNull();
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
-    httpMock.expectNone(CuratorApi.enrichmentRunsByRunId(CANCELLED_RUN_ID));
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
+    httpMock.expectNone(CURATOR_API.enrichmentRunsByRunId(CANCELLED_RUN_ID));
   });
 
   it('retries a single transient poll failure instead of losing track of the run', async () => {
@@ -264,21 +266,21 @@ describe('AdminEnrichmentComponent', () => {
     fixture.detectChanges();
     clickButton(compiled, '#enrichment-confirm');
     fixture.detectChanges();
-    httpMock.expectOne(CuratorApi.enrichmentRuns).flush({ run_id: CANCELLED_RUN_ID });
+    httpMock.expectOne(CURATOR_API.enrichmentRuns).flush({ run_id: CANCELLED_RUN_ID });
     fixture.detectChanges();
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs);
-    httpMock.expectOne(CuratorApi.enrichmentRunsByRunId(CANCELLED_RUN_ID)).flush(null, { status: HttpStatusCode.BadGateway, statusText: HttpStatusCode[HttpStatusCode.BadGateway] });
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs);
+    httpMock.expectOne(CURATOR_API.enrichmentRunsByRunId(CANCELLED_RUN_ID)).flush(null, { status: HttpStatusCode.BadGateway, statusText: HttpStatusCode[HttpStatusCode.BadGateway] });
     fixture.detectChanges();
 
     expect(compiled.textContent).not.toContain(LOST_RUN_ERROR);
 
-    await vi.advanceTimersByTimeAsync(environment.adminEnrichmentPollIntervalMs + environment.adminEnrichmentPollErrorRetryDelayMs);
+    await vi.advanceTimersByTimeAsync(ENVIRONMENT.adminEnrichmentPollIntervalMs + ENVIRONMENT.adminEnrichmentPollErrorRetryDelayMs);
     httpMock
-      .expectOne(CuratorApi.enrichmentRunsByRunId(CANCELLED_RUN_ID))
-      .flush({ run_id: CANCELLED_RUN_ID, status: JobStatuses.succeeded, error: null, result_summary: null });
+      .expectOne(CURATOR_API.enrichmentRunsByRunId(CANCELLED_RUN_ID))
+      .flush({ run_id: CANCELLED_RUN_ID, status: JOB_STATUSES.succeeded, error: null, result_summary: null });
     fixture.detectChanges();
 
-    expect(compiled.textContent).toContain(JobStatuses.succeeded);
+    expect(compiled.textContent).toContain(JOB_STATUSES.succeeded);
   });
 });

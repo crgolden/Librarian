@@ -3,10 +3,10 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { REQUEST } from '@angular/core';
 import { appInterceptor } from './app.interceptor';
-import { CuratorApi } from '../curator/curator-api';
+import { CURATOR_API } from '../curator/curator-api';
 import { COOKIE_HEADER, CSRF_HEADER, CSRF_HEADER_VALUE } from '../shared/bff-contract';
-import { ContentTypes } from '../shared/content-types';
-import { HttpHeaderNames } from '../testing/http-header-constants';
+import { CONTENT_TYPES } from '../shared/content-types';
+import { HTTP_HEADER_NAMES } from '../testing/http-header-constants';
 import { newHostname, newPathSegment, newText } from '@crgolden/modules/testing';
 
 const RENDER_HOST = newHostname();
@@ -47,10 +47,10 @@ describe('appInterceptor', () => {
   });
 
   it('preserves existing headers alongside the added X-CSRF header', () => {
-    http.get(RELATIVE_PATH, { headers: { [HttpHeaderNames.accept]: ContentTypes.json } }).subscribe();
+    http.get(RELATIVE_PATH, { headers: { [HTTP_HEADER_NAMES.accept]: CONTENT_TYPES.json } }).subscribe();
 
     const req = httpMock.expectOne(RELATIVE_PATH);
-    expect(req.request.headers.get(HttpHeaderNames.accept)).toBe(ContentTypes.json);
+    expect(req.request.headers.get(HTTP_HEADER_NAMES.accept)).toBe(CONTENT_TYPES.json);
     expect(req.request.headers.get(CSRF_HEADER)).toBe(CSRF_HEADER_VALUE);
     req.flush({});
   });
@@ -65,7 +65,7 @@ describe('appInterceptor', () => {
 
   it('forwards the incoming Cookie header from REQUEST during SSR', () => {
     const incoming = new Request(`https://${RENDER_HOST}/${newPathSegment()}`, {
-      headers: { [HttpHeaderNames.cookie]: SESSION_COOKIE },
+      headers: { [HTTP_HEADER_NAMES.cookie]: SESSION_COOKIE },
     });
     configure(incoming);
 
@@ -89,48 +89,48 @@ describe('appInterceptor', () => {
 
   it('forwards the cookie to an absolute URL on the render origin', () => {
     configure(
-      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HttpHeaderNames.cookie]: SESSION_COOKIE } }),
+      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HTTP_HEADER_NAMES.cookie]: SESSION_COOKIE } }),
     );
 
-    http.get(`https://${RENDER_HOST}${CuratorApi.me}`).subscribe();
+    http.get(`https://${RENDER_HOST}${CURATOR_API.me}`).subscribe();
 
-    const req = httpMock.expectOne(`https://${RENDER_HOST}${CuratorApi.me}`);
+    const req = httpMock.expectOne(`https://${RENDER_HOST}${CURATOR_API.me}`);
     expect(req.request.headers.get(COOKIE_HEADER)).toBe(SESSION_COOKIE);
     req.flush({});
   });
 
   it('withholds the cookie from any other origin', () => {
     configure(
-      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HttpHeaderNames.cookie]: SESSION_COOKIE } }),
+      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HTTP_HEADER_NAMES.cookie]: SESSION_COOKIE } }),
     );
 
-    http.get(`https://${OTHER_HOST}${CuratorApi.me}`).subscribe();
+    http.get(`https://${OTHER_HOST}${CURATOR_API.me}`).subscribe();
 
-    const req = httpMock.expectOne(`https://${OTHER_HOST}${CuratorApi.me}`);
+    const req = httpMock.expectOne(`https://${OTHER_HOST}${CURATOR_API.me}`);
     expect(req.request.headers.has(COOKIE_HEADER)).toBe(false);
     req.flush({});
   });
 
   it('withholds the cookie from a host that merely starts with the render origin', () => {
     configure(
-      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HttpHeaderNames.cookie]: SESSION_COOKIE } }),
+      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HTTP_HEADER_NAMES.cookie]: SESSION_COOKIE } }),
     );
 
-    http.get(`https://${RENDER_HOST}.${OTHER_HOST}${CuratorApi.me}`).subscribe();
+    http.get(`https://${RENDER_HOST}.${OTHER_HOST}${CURATOR_API.me}`).subscribe();
 
-    const req = httpMock.expectOne(`https://${RENDER_HOST}.${OTHER_HOST}${CuratorApi.me}`);
+    const req = httpMock.expectOne(`https://${RENDER_HOST}.${OTHER_HOST}${CURATOR_API.me}`);
     expect(req.request.headers.has(COOKIE_HEADER)).toBe(false);
     req.flush({});
   });
 
   it('withholds the cookie from a protocol-relative URL, which is not our origin', () => {
     configure(
-      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HttpHeaderNames.cookie]: SESSION_COOKIE } }),
+      new Request(`https://${RENDER_HOST}/${newPathSegment()}`, { headers: { [HTTP_HEADER_NAMES.cookie]: SESSION_COOKIE } }),
     );
 
-    http.get(`//${OTHER_HOST}${CuratorApi.me}`).subscribe();
+    http.get(`//${OTHER_HOST}${CURATOR_API.me}`).subscribe();
 
-    const req = httpMock.expectOne(`//${OTHER_HOST}${CuratorApi.me}`);
+    const req = httpMock.expectOne(`//${OTHER_HOST}${CURATOR_API.me}`);
     expect(req.request.headers.has(COOKIE_HEADER)).toBe(false);
     req.flush({});
   });

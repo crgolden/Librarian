@@ -1,9 +1,9 @@
-import { environment } from '../../environments/environment';
+import { ENVIRONMENT } from '../../environments/environment';
 
 export const PAGE_SIZE_STORAGE_PREFIX = 'librarian.page-size.';
 
 export function pageSizeChoicesUpTo(ceiling: number, fallback: number): number[] {
-  const withinCeiling = environment.pageSizeChoices.filter((choice) => choice <= ceiling);
+  const withinCeiling = ENVIRONMENT.pageSizeChoices.filter((choice) => choice <= ceiling);
   return withinCeiling.includes(fallback) ? withinCeiling : [...withinCeiling, fallback].sort((a, b) => a - b);
 }
 

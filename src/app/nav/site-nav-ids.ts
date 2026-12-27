@@ -1,4 +1,4 @@
-export const SiteNavIdPrefixes = {
+export const SITE_NAV_ID_PREFIXES = {
   railLink: 'nav-rail-',
   railIcon: 'nav-rail-icon-',
   railLabel: 'nav-rail-label-',

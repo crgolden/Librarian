@@ -1,16 +1,14 @@
 import type { Params } from '@angular/router';
-import { CollectionItemSortField, CollectionItemSortFields, SortDirection, SortDirections } from '../curator/curator.models';
+import { CollectionItemSortField, COLLECTION_ITEM_SORT_FIELDS, SortDirection, SORT_DIRECTIONS } from '../curator/curator.models';
 import { trimmedOrNull } from '../shared/control-value';
 
 export const ITEMS_PAGE_SIZE = 50;
 
-export const DEFAULT_ITEM_SORT: CollectionItemSortField = CollectionItemSortFields.rank;
-
 const SORT_FIELDS: ReadonlySet<string> = new Set<CollectionItemSortField>([
-  CollectionItemSortFields.rank,
-  CollectionItemSortFields.title,
-  CollectionItemSortFields.ocScore,
-  CollectionItemSortFields.psnRating,
+  COLLECTION_ITEM_SORT_FIELDS.rank,
+  COLLECTION_ITEM_SORT_FIELDS.title,
+  COLLECTION_ITEM_SORT_FIELDS.ocScore,
+  COLLECTION_ITEM_SORT_FIELDS.psnRating,
 ]);
 
 export function itemsSearchFrom(params: Params): string | null {
@@ -22,11 +20,11 @@ export function itemsSortFrom(params: Params): CollectionItemSortField {
   const value: unknown = params['itemSort'];
   return typeof value === 'string' && SORT_FIELDS.has(value)
     ? (value as CollectionItemSortField)
-    : DEFAULT_ITEM_SORT;
+    : COLLECTION_ITEM_SORT_FIELDS.rank;
 }
 
 export function itemsSortDirFrom(params: Params): SortDirection {
-  return params['itemSortDir'] === SortDirections.desc ? SortDirections.desc : SortDirections.asc;
+  return params['itemSortDir'] === SORT_DIRECTIONS.desc ? SORT_DIRECTIONS.desc : SORT_DIRECTIONS.asc;
 }
 
 export function itemsPageFrom(params: Params): number {

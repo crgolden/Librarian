@@ -5,7 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { publicCollectionResolver, ResolvedPublicCollection } from './public-collection.resolver';
 import { CuratorService } from '../curator/curator.service';
 import { DefinitionResponse, PublicCollectionResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newId, newText } from '@crgolden/modules/testing';
 
 const DEFINITION_ID = newId();
@@ -38,7 +38,7 @@ describe('publicCollectionResolver', () => {
       SHARE_SLUG,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, collection: COLLECTION, following: false });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, collection: COLLECTION, following: false });
   });
 
   it('resolves the follow state, so the component never fetches it', async () => {
@@ -47,7 +47,7 @@ describe('publicCollectionResolver', () => {
       SHARE_SLUG,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, collection: COLLECTION, following: true });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, collection: COLLECTION, following: true });
   });
 
   it('still renders the collection for a signed-out viewer, whose follow lookup is refused', async () => {
@@ -56,19 +56,19 @@ describe('publicCollectionResolver', () => {
       SHARE_SLUG,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, collection: COLLECTION, following: false });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, collection: COLLECTION, following: false });
   });
 
   it('reports not-found for a revoked or unknown slug, never an error page', async () => {
     const result = await run({ getPublicCollection: fails(HttpStatusCode.NotFound) }, SHARE_SLUG);
 
-    expect(result).toEqual({ status: ResolvedStatuses.notFound });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.notFound });
   });
 
   it('distinguishes a failed load from a revoked link', async () => {
     const result = await run({ getPublicCollection: fails(HttpStatusCode.InternalServerError) }, SHARE_SLUG);
 
-    expect(result).toEqual({ status: ResolvedStatuses.error });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.error });
   });
 
   it('treats an empty slug as not-found without calling the api', async () => {
@@ -83,7 +83,7 @@ describe('publicCollectionResolver', () => {
       null,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.notFound });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.notFound });
     expect(called).toBe(false);
   });
 });

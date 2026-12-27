@@ -5,10 +5,12 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { ProfileFollowersComponent } from './profile-followers.component';
 import { ResolvedFollowList } from './follow-list.resolver';
 import { FollowListEntryResponse } from '../curator/curator.models';
-import { FollowListKinds, RouteDataKeys, RouteParams, userProfileUrl } from '../app/app-paths';
+import { FOLLOW_LIST_KINDS, ROUTE_DATA_KEYS, ROUTE_PARAMS, userProfileUrl } from '../app/app-paths';
 import { FOLLOWERS_LOAD_ERROR, SIGNED_IN_USER_UNKNOWN_ERROR, UNLINKED_USER_NAME } from './profile.messages';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newId, newUtcInstant } from '@crgolden/modules/testing';
+
+const ONE_FOLLOWER = 1;
 
 const OTHER_SUB = newId();
 const FOLLOWER_SUB = newId();
@@ -16,14 +18,14 @@ const UNLINKED_FOLLOWER_SUB = newId();
 const FOLLOWER_PSN_ACCOUNT_ID = newId();
 
 function ok(entries: FollowListEntryResponse[] = [], total = entries.length): ResolvedFollowList {
-  return { status: ResolvedStatuses.ok, entries, total };
+  return { status: RESOLVED_STATUSES.ok, entries, total };
 }
 
 function activatedRoute(sub: string | null, resolved: ResolvedFollowList): ActivatedRoute {
   return {
     snapshot: {
-      paramMap: convertToParamMap(sub !== null ? { [RouteParams.sub]: sub } : {}),
-      data: { [RouteDataKeys.followers]: resolved },
+      paramMap: convertToParamMap(sub !== null ? { [ROUTE_PARAMS.sub]: sub } : {}),
+      data: { [ROUTE_DATA_KEYS.followers]: resolved },
     },
   } as unknown as ActivatedRoute;
 }
@@ -55,7 +57,7 @@ describe('ProfileFollowersComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#followers-empty')).not.toBeNull();
-    httpMock.expectNone((r) => r.url.endsWith(`/${FollowListKinds.followers}`));
+    httpMock.expectNone((r) => r.url.endsWith(`/${FOLLOW_LIST_KINDS.followers}`));
   });
 
   it('viewer mode renders another user\'s followers, each entry linking to /u/{sub}', () => {
@@ -80,15 +82,15 @@ describe('ProfileFollowersComponent', () => {
   });
 
   it('lists followers even when the profile is private -- follow lists are always visible', () => {
-    configure(OTHER_SUB, ok([{ sub: FOLLOWER_SUB, psn_account_id: null, followed_at: newUtcInstant() }], 1));
+    configure(OTHER_SUB, ok([{ sub: FOLLOWER_SUB, psn_account_id: null, followed_at: newUtcInstant() }], ONE_FOLLOWER));
     const fixture = TestBed.createComponent(ProfileFollowersComponent);
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('#followers-total')?.getAttribute('data-total')).toBe(String(1));
+    expect((fixture.nativeElement as HTMLElement).querySelector('#followers-total')?.getAttribute('data-total')).toBe(String(ONE_FOLLOWER));
   });
 
   it('shows an error message when the resolver could not load followers', () => {
-    configure(OTHER_SUB, { status: ResolvedStatuses.error });
+    configure(OTHER_SUB, { status: RESOLVED_STATUSES.error });
     const fixture = TestBed.createComponent(ProfileFollowersComponent);
     fixture.detectChanges();
 
@@ -96,7 +98,7 @@ describe('ProfileFollowersComponent', () => {
   });
 
   it('shows an error message when nobody is signed in and no :sub was given', () => {
-    configure(null, { status: ResolvedStatuses.noUser });
+    configure(null, { status: RESOLVED_STATUSES.noUser });
     const fixture = TestBed.createComponent(ProfileFollowersComponent);
     fixture.detectChanges();
 

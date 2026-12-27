@@ -5,8 +5,10 @@ import { Observable, throwError, of } from 'rxjs';
 import { catalogDetailResolver, ResolvedCatalogGame } from './catalog-detail.resolver';
 import { CuratorService } from '../curator/curator.service';
 import { GameSummaryResponse, PublicCollectionSummaryResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { newCount, newId, newText, newUtcInstant } from '@crgolden/modules/testing';
+
+const SINGLE_COLLECTION = 1;
 
 const GAME_ID = newId();
 
@@ -49,12 +51,12 @@ function resolve(curator: Partial<CuratorService>, gameId: string | null): Promi
 }
 
 describe('catalogDetailResolver', () => {
-  const publicCollections = () => of({ collections: [PUBLIC_COLLECTION], total: 1 });
+  const publicCollections = () => of({ collections: [PUBLIC_COLLECTION], total: SINGLE_COLLECTION });
 
   it('resolves the game the route asked for, with the public collections that hold it', async () => {
     const result = await resolve({ getCatalogGame: () => of(GAME), getCatalogGameCollections: publicCollections }, GAME_ID);
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, game: GAME, collections: [PUBLIC_COLLECTION] });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, game: GAME, collections: [PUBLIC_COLLECTION] });
   });
 
   it('degrades a failed collections lookup to none rather than failing the game page', async () => {
@@ -66,7 +68,7 @@ describe('catalogDetailResolver', () => {
       GAME_ID,
     );
 
-    expect(result).toEqual({ status: ResolvedStatuses.ok, game: GAME, collections: [] });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.ok, game: GAME, collections: [] });
   });
 
   it('reports not-found for a 404 rather than surfacing an error page', async () => {
@@ -77,7 +79,7 @@ describe('catalogDetailResolver', () => {
 
     const result = await resolve(curator, newId());
 
-    expect(result).toEqual({ status: ResolvedStatuses.notFound });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.notFound });
   });
 
   it('distinguishes a failed load from an unknown id', async () => {
@@ -88,7 +90,7 @@ describe('catalogDetailResolver', () => {
 
     const result = await resolve(curator, GAME_ID);
 
-    expect(result).toEqual({ status: ResolvedStatuses.error });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.error });
   });
 
   it('treats a route with no game id as not-found without calling the api', async () => {
@@ -103,7 +105,7 @@ describe('catalogDetailResolver', () => {
 
     const result = await resolve(curator, null);
 
-    expect(result).toEqual({ status: ResolvedStatuses.notFound });
+    expect(result).toEqual({ status: RESOLVED_STATUSES.notFound });
     expect(called).toBe(false);
   });
 });

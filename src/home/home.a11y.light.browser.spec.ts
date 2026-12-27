@@ -6,17 +6,17 @@ import { page } from 'vitest/browser';
 import axe from 'axe-core';
 import { newId } from '@crgolden/modules/testing';
 import { AXE_WCAG_AA_RUN } from '../../e2e/axe-constants';
-import { ColorSchemeQueries } from '../../e2e/css-constants';
+import { COLOR_SCHEME_QUERIES } from '../../e2e/css-constants';
 import e2eSettings from '../../e2e/e2e-settings.json';
 import { AppComponent } from '../app/app.component';
-import { AppPaths, AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_PATHS, APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import { AuthService } from '../auth/auth.service';
-import { BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
+import { BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { HomeComponent } from './home.component';
 import type { HomeSummary } from './home.resolver';
 
-const DESKTOP = e2eSettings.viewports.desktop;
+const NO_TITLES = 0;
 
 function summarise(results: axe.Result[]): { id: string; targets: string[]; html: string[] }[] {
   return results.map((result) => ({
@@ -28,25 +28,25 @@ function summarise(results: axe.Result[]): { id: string; targets: string[]; html
 
 describe('Accessibility of the home page in the light scheme', () => {
   it('finds no WCAG A/AA violation in the light re-binding as well as the dark base', async () => {
-    await page.viewport(DESKTOP.width, DESKTOP.height);
-    const summary: HomeSummary = { libraryTotal: 0, collectionCount: 0, collectionEntries: 0, linked: false };
+    await page.viewport(e2eSettings.viewports.desktop.width, e2eSettings.viewports.desktop.height);
+    const summary: HomeSummary = { libraryTotal: NO_TITLES, collectionCount: NO_TITLES, collectionEntries: NO_TITLES, linked: false };
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
-        provideRouter([{ path: AppPaths.home, component: HomeComponent, data: { [RouteDataKeys.summary]: summary } }]),
+        provideRouter([{ path: APP_PATHS.home, component: HomeComponent, data: { [ROUTE_DATA_KEYS.summary]: summary } }]),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
       ],
     }).compileComponents();
     await resolveTestComponentResources();
     TestBed.inject(AuthService).refresh();
-    TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.sub, value: newId() }]);
+    TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.sub, value: newId() }]);
     const fixture = TestBed.createComponent(AppComponent);
-    await TestBed.inject(Router).navigateByUrl(AppUrls.home);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.home);
     fixture.detectChanges();
     await fixture.whenStable();
     await document.fonts.ready;
-    expect(matchMedia(ColorSchemeQueries.light).matches, 'this project did not emulate the light scheme').toBe(true);
+    expect(matchMedia(COLOR_SCHEME_QUERIES.light).matches, 'this project did not emulate the light scheme').toBe(true);
 
     const results = await axe.run(document, AXE_WCAG_AA_RUN);
 

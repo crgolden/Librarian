@@ -14,7 +14,7 @@ import {
   RefreshScheduleResponse,
   TrophySummaryResponse,
 } from '../curator/curator.models';
-import { CuratorApi } from '../curator/curator-api';
+import { CURATOR_API } from '../curator/curator-api';
 
 export interface PsnStatus {
   sub: string;
@@ -79,7 +79,7 @@ export const psnStatusResolver: ResolveFn<ResolvedPsnStatus> = () => {
   const curator = inject(CuratorService);
 
   return forkJoin({
-    status: http.get<PsnStatus>(CuratorApi.me),
+    status: http.get<PsnStatus>(CURATOR_API.me),
     enrichmentKeys: curator.getEnrichmentKeyStatus().pipe(catchError(() => of(null))),
     schedule: curator.getRefreshSchedule().pipe(catchError(() => of(null))),
     preferences: curator.getPsnPreferences().pipe(catchError(() => of(null))),

@@ -1,7 +1,6 @@
-import { CssValues } from '../e2e/css-constants';
+import { CSS_VALUES } from '../e2e/css-constants';
 import e2eSettings from '../e2e/e2e-settings.json';
 
-const MID_LIGHTNESS = e2eSettings.theme.midLightness;
 const SURFACE_TOKENS = ['--color-canvas', '--color-surface', '--color-surface-2'] as const;
 
 function lightnessOf(token: string): number {
@@ -17,7 +16,7 @@ describe('The dark color scheme, which is the base', () => {
   it('keeps every surface darker than mid, with the ground darkest', () => {
     const [canvas, surface, surfaceTwo] = SURFACE_TOKENS.map(lightnessOf);
 
-    expect(canvas).toBeLessThan(MID_LIGHTNESS);
+    expect(canvas).toBeLessThan(e2eSettings.theme.midLightness);
     expect(surface).toBeGreaterThan(canvas);
     expect(surfaceTwo).toBeGreaterThan(surface);
   });
@@ -29,6 +28,6 @@ describe('The dark color scheme, which is the base', () => {
       declared,
       'prefers-color-scheme tells the stylesheet about the user; color-scheme tells the browser about the document, ' +
         'and without it the browser paints its own controls light against a near-black page',
-    ).toContain(CssValues.darkColorScheme);
+    ).toContain(CSS_VALUES.darkColorScheme);
   });
 });

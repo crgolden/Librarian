@@ -13,7 +13,8 @@
     "src/**/*.spec.ts",
     "src/test-setup.ts",
     "src/test-setup.browser.ts",
-    "src/test-setup-resources.browser.ts"
+    "src/test-setup-resources.browser.ts",
+    "src/test-setup-resources.io.ts"
   ],
   "angularCompilerOptions": {
     "extendedDiagnostics": {

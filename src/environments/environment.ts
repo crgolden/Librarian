@@ -1,4 +1,4 @@
-export const environment = {
+export const ENVIRONMENT = {
   production: true,
   allowedHosts: ['*.azurewebsites.net'],
   followListPageSize: 50,

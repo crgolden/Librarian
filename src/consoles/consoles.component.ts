@@ -15,27 +15,38 @@ import {
   CONSOLE_PLATFORM_OPTIONS,
   ConsoleDeviceLinkState,
   ConsolePlatform,
-  ConsolePlatforms,
+  CONSOLE_PLATFORMS,
   ConsoleResponse,
   StorageDeviceResponse,
   StorageKind,
-  StorageKinds,
+  STORAGE_KINDS,
 } from '../curator/curator.models';
 import { LoadingOverlayComponent } from '../shared/loading-overlay/loading-overlay.component';
 import { ConsolesPageData } from './consoles.resolver';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
+  CONSOLES_LOAD_ERROR,
   CONSOLE_CREATE_ERROR,
+  CONSOLE_DELETE_ERROR,
   CONSOLE_NAME_REQUIRED_ERROR,
   CONSOLE_PLATFORM_ERROR,
+  CONSOLE_UPDATE_ERROR,
+  DEVICES_LOAD_ERROR,
+  DEVICE_ATTACH_ERROR,
   DEVICE_CAPACITY_REQUIRED_ERROR,
+  DEVICE_CONSOLE_REQUIRED_ERROR,
   DEVICE_CREATE_ERROR,
+  DEVICE_DELETE_ERROR,
+  DEVICE_DETACH_ERROR,
   DEVICE_KIND_ERROR,
   DEVICE_NAME_REQUIRED_ERROR,
+  DEVICE_UPDATE_ERROR,
+  UNKNOWN_CONSOLE_NAME,
   defaultCapacityNoteFor,
 } from './consoles.messages';
 import { CatalogMetaDirective, CatalogTitleDirective, SpineLabelDirective } from '../shared/primitives/typography';
 import { statusCodeOf } from '../shared/http-status';
+import { trimmedOrNull } from '../shared/control-value';
 
 export const DEVICE_LINK_LABELS: Record<ConsoleDeviceLinkState, string> = {
   linked: 'Linked to a PSN device',
@@ -43,6 +54,8 @@ export const DEVICE_LINK_LABELS: Record<ConsoleDeviceLinkState, string> = {
   device_missing: 'Linked PSN device is no longer registered',
   not_checked: 'Linked to a PSN device (not checked; device harvesting is off)',
 };
+
+const TEMPLATE_URL = './consoles.component.html';
 
 @Component({
   selector: 'app-consoles',
@@ -60,13 +73,13 @@ export const DEVICE_LINK_LABELS: Record<ConsoleDeviceLinkState, string> = {
     CatalogTitleDirective,
     SpineLabelDirective,
   ],
-  templateUrl: './consoles.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConsolesComponent {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly consolePlatformOptions = CONSOLE_PLATFORM_OPTIONS;
-  protected readonly storageKinds = StorageKinds;
+  protected readonly storageKinds = STORAGE_KINDS;
 
   private readonly curator = inject(CuratorService);
   private readonly route = inject(ActivatedRoute);
@@ -81,9 +94,9 @@ export class ConsolesComponent {
   }
 
   protected readonly showConsoleForm = signal(false);
-  protected readonly consoleName = signal('');
-  protected readonly consolePlatform = signal<ConsolePlatform>(ConsolePlatforms.ps5);
-  protected readonly consoleModel = signal('');
+  protected readonly consoleName = signal<string | null>(null);
+  protected readonly consolePlatform = signal<ConsolePlatform>(CONSOLE_PLATFORMS.ps5);
+  protected readonly consoleModel = signal<string | null>(null);
   protected readonly consoleCapacityGb = signal<number | null>(null);
   protected readonly consoleUpdateBufferGb = signal(0);
   protected readonly consoleRoutingGenres = signal<string[]>([]);
@@ -94,7 +107,7 @@ export class ConsolesComponent {
   protected readonly defaultCapacityNote = signal<string | null>(null);
 
   protected readonly editingConsoleId = signal<string | null>(null);
-  protected readonly editConsoleName = signal('');
+  protected readonly editConsoleName = signal<string | null>(null);
   protected readonly editConsoleCapacityGb = signal(0);
   protected readonly editConsoleUpdateBufferGb = signal(0);
   protected readonly editConsoleRoutingGenres = signal<string[]>([]);
@@ -109,8 +122,8 @@ export class ConsolesComponent {
   protected readonly devicesError = signal<string | null>(null);
 
   protected readonly showDeviceForm = signal(false);
-  protected readonly deviceName = signal('');
-  protected readonly deviceKind = signal<StorageKind>(StorageKinds.m2);
+  protected readonly deviceName = signal<string | null>(null);
+  protected readonly deviceKind = signal<StorageKind>(STORAGE_KINDS.m2);
   protected readonly deviceCapacityGb = signal<number | null>(null);
   protected readonly deviceBufferGb = signal(0);
   protected readonly deviceConsoleId = signal<string | null>(null);
@@ -118,7 +131,7 @@ export class ConsolesComponent {
   protected readonly deviceFormError = signal<string | null>(null);
 
   protected readonly editingDeviceId = signal<string | null>(null);
-  protected readonly editDeviceName = signal('');
+  protected readonly editDeviceName = signal<string | null>(null);
   protected readonly editDeviceCapacityGb = signal(0);
   protected readonly editDeviceBufferGb = signal(0);
   protected readonly savingDeviceId = signal<string | null>(null);
@@ -132,10 +145,10 @@ export class ConsolesComponent {
   protected readonly deletingDeviceId = signal<string | null>(null);
 
   constructor() {
-    this.genreOptions.set((this.route.snapshot.data[RouteDataKeys.genres] as string[] | undefined) ?? []);
-    const resolved = this.route.snapshot.data[RouteDataKeys.consoles] as ConsolesPageData | null;
+    this.genreOptions.set((this.route.snapshot.data[ROUTE_DATA_KEYS.genres] as string[] | undefined) ?? []);
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.consoles] as ConsolesPageData | null;
     if (resolved === null) {
-      this.consolesError.set('Unable to load your consoles.');
+      this.consolesError.set(CONSOLES_LOAD_ERROR);
       return;
     }
     this.consoles.set(resolved.consoles);
@@ -151,20 +164,20 @@ export class ConsolesComponent {
         this.loading.set(false);
       },
       error: () => {
-        this.devicesError.set('Unable to load your storage devices.');
+        this.devicesError.set(DEVICES_LOAD_ERROR);
         this.loading.set(false);
       },
     });
   }
 
   protected consoleLabel(consoleId: string): string {
-    return this.consoles().find((console) => console.console_id === consoleId)?.name ?? 'Unknown console';
+    return this.consoles().find((console) => console.console_id === consoleId)?.name ?? UNKNOWN_CONSOLE_NAME;
   }
 
   protected startCreatingConsole(): void {
-    this.consoleName.set('');
-    this.consolePlatform.set(ConsolePlatforms.ps5);
-    this.consoleModel.set('');
+    this.consoleName.set(null);
+    this.consolePlatform.set(CONSOLE_PLATFORMS.ps5);
+    this.consoleModel.set(null);
     this.consoleCapacityGb.set(null);
     this.consoleUpdateBufferGb.set(0);
     this.consoleRoutingGenres.set([]);
@@ -179,8 +192,8 @@ export class ConsolesComponent {
   }
 
   protected createConsole(): void {
-    const trimmedName = this.consoleName().trim();
-    if (!trimmedName) {
+    const trimmedName = trimmedOrNull(this.consoleName());
+    if (trimmedName === null) {
       this.consoleFormError.set(CONSOLE_NAME_REQUIRED_ERROR);
       return;
     }
@@ -192,7 +205,7 @@ export class ConsolesComponent {
         name: trimmedName,
         platform: this.consolePlatform(),
         raw_capacity_gb: this.consoleCapacityGb(),
-        model: this.consoleModel().trim() || null,
+        model: trimmedOrNull(this.consoleModel()),
         update_buffer_gb: this.consoleUpdateBufferGb(),
         routing_genres: this.consoleRoutingGenres(),
         fill_order: this.consoleFillOrder(),
@@ -228,8 +241,8 @@ export class ConsolesComponent {
   }
 
   protected saveConsole(consoleId: string): void {
-    const trimmedName = this.editConsoleName().trim();
-    if (!trimmedName) {
+    const trimmedName = trimmedOrNull(this.editConsoleName());
+    if (trimmedName === null) {
       this.consoleEditError.set(CONSOLE_NAME_REQUIRED_ERROR);
       return;
     }
@@ -252,7 +265,7 @@ export class ConsolesComponent {
         },
         error: () => {
           this.savingConsoleId.set(null);
-          this.consoleEditError.set('Unable to update this console.');
+          this.consoleEditError.set(CONSOLE_UPDATE_ERROR);
         },
       });
   }
@@ -276,14 +289,14 @@ export class ConsolesComponent {
       },
       error: () => {
         this.deletingConsoleId.set(null);
-        this.consolesError.set('Unable to delete this console.');
+        this.consolesError.set(CONSOLE_DELETE_ERROR);
       },
     });
   }
 
   protected startCreatingDevice(): void {
-    this.deviceName.set('');
-    this.deviceKind.set(StorageKinds.m2);
+    this.deviceName.set(null);
+    this.deviceKind.set(STORAGE_KINDS.m2);
     this.deviceCapacityGb.set(null);
     this.deviceBufferGb.set(0);
     this.deviceConsoleId.set(null);
@@ -296,9 +309,9 @@ export class ConsolesComponent {
   }
 
   protected createDevice(): void {
-    const trimmedName = this.deviceName().trim();
+    const trimmedName = trimmedOrNull(this.deviceName());
     const capacityGb = this.deviceCapacityGb();
-    if (!trimmedName) {
+    if (trimmedName === null) {
       this.deviceFormError.set(DEVICE_NAME_REQUIRED_ERROR);
       return;
     }
@@ -343,8 +356,8 @@ export class ConsolesComponent {
   }
 
   protected saveDevice(deviceId: string): void {
-    const trimmedName = this.editDeviceName().trim();
-    if (!trimmedName) {
+    const trimmedName = trimmedOrNull(this.editDeviceName());
+    if (trimmedName === null) {
       this.deviceEditError.set(DEVICE_NAME_REQUIRED_ERROR);
       return;
     }
@@ -365,7 +378,7 @@ export class ConsolesComponent {
         },
         error: () => {
           this.savingDeviceId.set(null);
-          this.deviceEditError.set('Unable to update this device.');
+          this.deviceEditError.set(DEVICE_UPDATE_ERROR);
         },
       });
   }
@@ -383,7 +396,7 @@ export class ConsolesComponent {
   protected attachDevice(deviceId: string): void {
     const consoleId = this.attachTargetConsoleId();
     if (consoleId === null) {
-      this.attachError.set('Choose a console to attach this device to.');
+      this.attachError.set(DEVICE_CONSOLE_REQUIRED_ERROR);
       return;
     }
     this.curator.attachStorageDevice(deviceId, consoleId).subscribe({
@@ -391,7 +404,7 @@ export class ConsolesComponent {
         this.attachingDeviceId.set(null);
         this.devices.update((devices) => devices.map((device) => (device.device_id === deviceId ? updated : device)));
       },
-      error: () => this.attachError.set('Unable to attach this device.'),
+      error: () => this.attachError.set(DEVICE_ATTACH_ERROR),
     });
   }
 
@@ -400,7 +413,7 @@ export class ConsolesComponent {
       next: (updated) => {
         this.devices.update((devices) => devices.map((device) => (device.device_id === deviceId ? updated : device)));
       },
-      error: () => this.devicesError.set('Unable to detach this device.'),
+      error: () => this.devicesError.set(DEVICE_DETACH_ERROR),
     });
   }
 
@@ -422,7 +435,7 @@ export class ConsolesComponent {
       },
       error: () => {
         this.deletingDeviceId.set(null);
-        this.devicesError.set('Unable to delete this device.');
+        this.devicesError.set(DEVICE_DELETE_ERROR);
       },
     });
   }

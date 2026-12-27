@@ -1,7 +1,11 @@
-import { randomIntBetween } from '@crgolden/modules/testing';
-import { CanvasContextTypes } from '../e2e/markup-constants';
-import { WcagContrastMinimums, WcagRelativeLuminance } from '../e2e/wcag-constants';
+import { newNonNegativeBelow } from '@crgolden/modules/testing';
+import { CANVAS_CONTEXT_TYPES } from '../e2e/markup-constants';
+import { WCAG_CONTRAST_MINIMUMS, WCAG_RELATIVE_LUMINANCE } from '../e2e/wcag-constants';
 import e2eSettings from '../e2e/e2e-settings.json';
+
+const SAMPLE_SIDE_PX = 1;
+
+const CANVAS_ORIGIN = 0;
 
 interface Pair {
   name: string;
@@ -11,24 +15,24 @@ interface Pair {
 }
 
 function wcagMinimum(kind: string): number {
-  const minimums: Readonly<Record<string, number | undefined>> = WcagContrastMinimums;
+  const minimums: Readonly<Record<string, number | undefined>> = WCAG_CONTRAST_MINIMUMS;
   const minimum = minimums[kind];
   if (minimum === undefined) {
-    throw new Error(`e2e-settings.json names the contrast minimum '${kind}', which WcagContrastMinimums does not declare.`);
+    throw new Error(`e2e-settings.json names the contrast minimum '${kind}', which WCAG_CONTRAST_MINIMUMS does not declare.`);
   }
   return minimum;
 }
 
 function newSentinelColor(): string {
-  const channel = () => randomIntBetween(0, WcagRelativeLuminance.channelMaximum + 1);
+  const channel = () => newNonNegativeBelow(WCAG_RELATIVE_LUMINANCE.channelMaximum + 1);
   return `rgb(${channel()}, ${channel()}, ${channel()})`;
 }
 
 function measure(pairs: readonly Pair[]): { name: string; minimum: number; ratio: number }[] {
   const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext(CanvasContextTypes.twoDimensional);
+  canvas.width = SAMPLE_SIDE_PX;
+  canvas.height = SAMPLE_SIDE_PX;
+  const context = canvas.getContext(CANVAS_CONTEXT_TYPES.twoDimensional);
   if (context === null) {
     throw new Error('The browser offers no 2d canvas, so no token can be measured.');
   }
@@ -47,26 +51,26 @@ function measure(pairs: readonly Pair[]): { name: string; minimum: number; ratio
     if (context.fillStyle === sentinelAsParsed) {
       throw new Error(`token ${token} (${declared}) was rejected by Canvas2D`);
     }
-    context.clearRect(0, 0, 1, 1);
-    context.fillRect(0, 0, 1, 1);
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    context.clearRect(CANVAS_ORIGIN, CANVAS_ORIGIN, SAMPLE_SIDE_PX, SAMPLE_SIDE_PX);
+    context.fillRect(CANVAS_ORIGIN, CANVAS_ORIGIN, SAMPLE_SIDE_PX, SAMPLE_SIDE_PX);
+    const [r, g, b] = context.getImageData(CANVAS_ORIGIN, CANVAS_ORIGIN, SAMPLE_SIDE_PX, SAMPLE_SIDE_PX).data;
     return [r, g, b];
   };
 
   const luminance = (rgb: [number, number, number]): number => {
     const [r, g, b] = rgb.map((value) => {
-      const channel = value / WcagRelativeLuminance.channelMaximum;
-      return channel <= WcagRelativeLuminance.linearThreshold
-        ? channel / WcagRelativeLuminance.linearDivisor
-        : Math.pow((channel + WcagRelativeLuminance.gammaOffset) / WcagRelativeLuminance.gammaDivisor, WcagRelativeLuminance.gammaExponent);
+      const channel = value / WCAG_RELATIVE_LUMINANCE.channelMaximum;
+      return channel <= WCAG_RELATIVE_LUMINANCE.linearThreshold
+        ? channel / WCAG_RELATIVE_LUMINANCE.linearDivisor
+        : Math.pow((channel + WCAG_RELATIVE_LUMINANCE.gammaOffset) / WCAG_RELATIVE_LUMINANCE.gammaDivisor, WCAG_RELATIVE_LUMINANCE.gammaExponent);
     });
-    return WcagRelativeLuminance.redWeight * r + WcagRelativeLuminance.greenWeight * g + WcagRelativeLuminance.blueWeight * b;
+    return WCAG_RELATIVE_LUMINANCE.redWeight * r + WCAG_RELATIVE_LUMINANCE.greenWeight * g + WCAG_RELATIVE_LUMINANCE.blueWeight * b;
   };
 
   return pairs.map((pair) => {
     const a = luminance(channels(pair.foreground));
     const b = luminance(channels(pair.background));
-    const ratio = (Math.max(a, b) + WcagRelativeLuminance.flare) / (Math.min(a, b) + WcagRelativeLuminance.flare);
+    const ratio = (Math.max(a, b) + WCAG_RELATIVE_LUMINANCE.flare) / (Math.min(a, b) + WCAG_RELATIVE_LUMINANCE.flare);
     return { name: pair.name, minimum: pair.minimum, ratio: Number(ratio.toFixed(e2eSettings.contrastRatioDecimals)) };
   });
 }

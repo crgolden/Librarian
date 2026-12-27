@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import { newCatalogGame } from '../fixtures.js';
-import { AppUrls } from '../../src/app/app-paths';
-import { CuratorApi } from '../../src/curator/curator-api';
-import { CollectionKinds, CollectionVisibilities, SizeSources } from '../../src/curator/curator.models';
-import { HttpMethods } from '../../src/bff/http-headers';
+import { APP_URLS } from '../../src/app/app-paths';
+import { CURATOR_API } from '../../src/curator/curator-api';
+import { COLLECTION_KINDS, COLLECTION_VISIBILITIES, SIZE_SOURCES } from '../../src/curator/curator.models';
+import { HTTP_METHODS } from '../../src/bff/http-headers';
 import { Given, Then, When } from './fixtures.js';
 
 const NO_ELEMENTS = 0;
@@ -21,7 +21,7 @@ async function saveThePreviewedCollection(page: Page): Promise<void> {
 }
 
 async function previewCollectionOfGenre(page: Page, genre: string, gameId: string): Promise<void> {
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
   await page.locator('#collections-new').click();
   await page.locator('#genreFilter').selectOption({ label: genre });
   await expect(page.locator('#genreFilter option:checked')).toHaveAttribute('data-genre', genre);
@@ -31,13 +31,13 @@ async function previewCollectionOfGenre(page: Page, genre: string, gameId: strin
 
 Given('the catalog holds games whose sizes were measured, estimated and never measured', async ({ store, ctx }) => {
   const sizedGames = [
-    { ...newCatalogGame(), size_source: SizeSources.measured },
-    { ...newCatalogGame(), size_source: SizeSources.estimated },
+    { ...newCatalogGame(), size_source: SIZE_SOURCES.measured },
+    { ...newCatalogGame(), size_source: SIZE_SOURCES.estimated },
   ];
   const unmeasuredGames = [newCatalogGame(), newCatalogGame()];
   const seededGames = [...sizedGames, ...unmeasuredGames];
   await store.seedCatalogGames(seededGames);
-  ctx.expectedSizeSources = seededGames.map((game) => game.size_source ?? SizeSources.default);
+  ctx.expectedSizeSources = seededGames.map((game) => game.size_source ?? SIZE_SOURCES.default);
   ctx.unmeasuredCount = unmeasuredGames.length;
 });
 
@@ -46,10 +46,10 @@ Given('I have saved a capacity fill for one of my consoles and opened it', async
   const gameId = randomUUID();
   await store.seedConsoles([consoleId]);
   await store.seedCatalogGames([{ ...newCatalogGame(), game_id: gameId }]);
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
   await page.locator('#collections-new').click();
-  await page.locator('#kind').selectOption(CollectionKinds.capacityFill);
-  await expect(page.locator('#kind')).toHaveValue(CollectionKinds.capacityFill);
+  await page.locator('#kind').selectOption(COLLECTION_KINDS.capacityFill);
+  await expect(page.locator('#kind')).toHaveValue(COLLECTION_KINDS.capacityFill);
   await page.locator('#consoleId').selectOption(consoleId);
   await expect(page.locator('#consoleId')).toHaveValue(consoleId);
   await page.locator('#collection-preview').click();
@@ -71,7 +71,7 @@ Given('I have saved a collection of that genre and opened it', async ({ page, ct
 });
 
 When('I open my collections', async ({ page }) => {
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
 });
 
 When('I preview a collection of that genre and save it', async ({ page, ctx }) => {
@@ -80,21 +80,21 @@ When('I preview a collection of that genre and save it', async ({ page, ctx }) =
 });
 
 When('I preview a new collection', async ({ page }) => {
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
   await page.locator('#collections-new').click();
   await page.locator('#collection-preview').click();
 });
 
 When('I preview a capacity fill without choosing a console', async ({ page, ctx }) => {
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname === CuratorApi.collectionsPreview) {
+    if (new URL(request.url()).pathname === CURATOR_API.collectionsPreview) {
       ctx.curatorRequests.push(request.url());
     }
   });
-  await page.goto(AppUrls.collections);
+  await page.goto(APP_URLS.collections);
   await page.locator('#collections-new').click();
-  await page.locator('#kind').selectOption(CollectionKinds.capacityFill);
-  await expect(page.locator('#kind')).toHaveValue(CollectionKinds.capacityFill);
+  await page.locator('#kind').selectOption(COLLECTION_KINDS.capacityFill);
+  await expect(page.locator('#kind')).toHaveValue(COLLECTION_KINDS.capacityFill);
   await page.locator('#collection-preview').click();
 });
 
@@ -108,15 +108,15 @@ When('I rename the collection', async ({ page, ctx }) => {
   await page.locator('#editName').fill(ctx.renamedCollection);
   const renamed = page.waitForResponse(
     (response) =>
-      response.request().method() === HttpMethods.patch &&
-      new URL(response.url()).pathname.startsWith(`${CuratorApi.collections}/`),
+      response.request().method() === HTTP_METHODS.patch &&
+      new URL(response.url()).pathname.startsWith(`${CURATOR_API.collections}/`),
   );
   await page.locator('#collection-meta-save').click();
   ctx.storedCollectionName = ((await (await renamed).json()) as { name: string }).name;
 });
 
 When('I make the collection unlisted', async ({ page }) => {
-  await page.locator('#visibility').selectOption(CollectionVisibilities.unlisted);
+  await page.locator('#visibility').selectOption(COLLECTION_VISIBILITIES.unlisted);
 });
 
 When('I delete the collection', async ({ page }) => {
@@ -153,9 +153,9 @@ Then('each included title says where its size came from, in words that tell them
     distinctRungs.length,
   );
   expect(
-    (await sizeSourceBadge(page, expected.indexOf(SizeSources.default)).textContent())?.trim(),
+    (await sizeSourceBadge(page, expected.indexOf(SIZE_SOURCES.default)).textContent())?.trim(),
     'the unmeasured rung leaks its raw wire value instead of a human label',
-  ).not.toBe(SizeSources.default);
+  ).not.toBe(SIZE_SOURCES.default);
 });
 
 Then('I am told how many sizes were never measured', async ({ page, ctx }) => {

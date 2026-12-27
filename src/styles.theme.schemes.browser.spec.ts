@@ -1,4 +1,4 @@
-import { CssValues } from '../e2e/css-constants';
+import { CSS_VALUES } from '../e2e/css-constants';
 import e2eSettings from '../e2e/e2e-settings.json';
 
 const NEUTRAL_TOKENS = [
@@ -39,7 +39,7 @@ describe('Either color scheme', () => {
   it('paints the page with the scheme’s own ground', () => {
     const body = getComputedStyle(document.body).backgroundColor;
 
-    expect(body).not.toBe(CssValues.transparent);
+    expect(body).not.toBe(CSS_VALUES.transparent);
     expect(body, 'the body paints something other than the scheme’s canvas token').toBe(paintedColorOf('--color-canvas'));
   });
 });

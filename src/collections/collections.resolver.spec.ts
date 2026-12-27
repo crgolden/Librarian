@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import {
-  CollectionsModes,
+  COLLECTIONS_MODES,
   NO_INSTALLS,
   ResolvedCollections,
   installConsoleIdFor,
@@ -12,14 +12,14 @@ import {
 } from './collections.resolver';
 import { CuratorService } from '../curator/curator.service';
 import {
-  CollectionKinds,
+  COLLECTION_KINDS,
   ConsoleResponse,
   DefinitionDetailResponse,
   DefinitionResponse,
   ProfileDefinitionResponse,
   StorageDeviceResponse,
 } from '../curator/curator.models';
-import { RouteParams } from '../app/app-paths';
+import { ROUTE_PARAMS } from '../app/app-paths';
 import { newId } from '@crgolden/modules/testing';
 
 const CONSOLE_ID = newId();
@@ -75,17 +75,17 @@ describe('ownerCollectionsResolver', () => {
       {},
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.list, definitions: DEFINITIONS, consoles: CONSOLES });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.list, definitions: DEFINITIONS, consoles: CONSOLES });
   });
 
   it('resolves a deep-linked definition when the url names one', async () => {
     const result = await run(
       ownerCollectionsResolver,
       { getDefinition: () => of(DETAIL), listConsoles: () => of(CONSOLES) },
-      { [RouteParams.definitionId]: DEFINITION_ID },
+      { [ROUTE_PARAMS.definitionId]: DEFINITION_ID },
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.detail, definition: DETAIL, consoles: CONSOLES, installs: NO_INSTALLS });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.detail, definition: DETAIL, consoles: CONSOLES, installs: NO_INSTALLS });
   });
 
   it('spends no install lookups on a collection that names no console to show them for', async () => {
@@ -100,7 +100,7 @@ describe('ownerCollectionsResolver', () => {
           return of({ game_ids: [], attached_devices: [] });
         },
       },
-      { [RouteParams.definitionId]: DEFINITION_ID },
+      { [ROUTE_PARAMS.definitionId]: DEFINITION_ID },
     );
 
     expect(result).toMatchObject({ installs: NO_INSTALLS });
@@ -122,7 +122,7 @@ describe('ownerCollectionsResolver', () => {
           });
         },
       },
-      { [RouteParams.definitionId]: DEFINITION_ID },
+      { [ROUTE_PARAMS.definitionId]: DEFINITION_ID },
     );
 
     expect(askedFor).toEqual([CONSOLE_ID]);
@@ -143,10 +143,10 @@ describe('ownerCollectionsResolver', () => {
         listConsoles: () => of(CONSOLES),
         getConsoleInstallMap: fails,
       },
-      { [RouteParams.definitionId]: DEFINITION_ID },
+      { [ROUTE_PARAMS.definitionId]: DEFINITION_ID },
     );
 
-    expect(result).toMatchObject({ mode: CollectionsModes.detail, installs: NO_INSTALLS });
+    expect(result).toMatchObject({ mode: COLLECTIONS_MODES.detail, installs: NO_INSTALLS });
   });
 
   it('reports list-error but still returns consoles when the list call fails', async () => {
@@ -156,17 +156,17 @@ describe('ownerCollectionsResolver', () => {
       {},
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.listError, consoles: CONSOLES });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.listError, consoles: CONSOLES });
   });
 
   it('reports detail-error but still returns consoles when the definition call fails', async () => {
     const result = await run(
       ownerCollectionsResolver,
       { getDefinition: fails, listConsoles: () => of(CONSOLES) },
-      { [RouteParams.definitionId]: DEFINITION_ID },
+      { [ROUTE_PARAMS.definitionId]: DEFINITION_ID },
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.detailError, consoles: CONSOLES });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.detailError, consoles: CONSOLES });
   });
 
   it('treats consoles as best-effort, yielding an empty list rather than failing the route', async () => {
@@ -176,7 +176,7 @@ describe('ownerCollectionsResolver', () => {
       {},
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.list, definitions: DEFINITIONS, consoles: [] });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.list, definitions: DEFINITIONS, consoles: [] });
   });
 });
 
@@ -186,7 +186,7 @@ describe('installConsoleIdFor', () => {
   });
 
   it('falls back to the console a capacity fill was generated for', () => {
-    const generated = { kind: CollectionKinds.capacityFill, console_id: CONSOLE_ID } as unknown as DefinitionDetailResponse;
+    const generated = { kind: COLLECTION_KINDS.capacityFill, console_id: CONSOLE_ID } as unknown as DefinitionDetailResponse;
 
     expect(installConsoleIdFor(generated)).toBe(CONSOLE_ID);
   });
@@ -204,21 +204,21 @@ describe('viewerCollectionsResolver', () => {
     const result = await run(
       viewerCollectionsResolver,
       { getUserCollections: () => of(VIEWER_DEFINITIONS), listFollowedCollections: () => of([]) },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.viewer, definitions: VIEWER_DEFINITIONS, followedIds: [] });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.viewer, definitions: VIEWER_DEFINITIONS, followedIds: [] });
   });
 
   it('resolves which of them the viewer already follows, so the toggle opens in the right state', async () => {
     const result = await run(
       viewerCollectionsResolver,
       { getUserCollections: () => of(VIEWER_DEFINITIONS), listFollowedCollections: () => of(FOLLOWED) },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
 
     expect(result).toEqual({
-      mode: CollectionsModes.viewer,
+      mode: COLLECTIONS_MODES.viewer,
       definitions: VIEWER_DEFINITIONS,
       followedIds: FOLLOWED.map((definition) => definition.definition_id),
     });
@@ -236,7 +236,7 @@ describe('viewerCollectionsResolver', () => {
           return of(FOLLOWED);
         },
       },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
 
     expect(followedAsked).toBe(true);
@@ -245,7 +245,7 @@ describe('viewerCollectionsResolver', () => {
     collections.complete();
 
     expect(await pending).toEqual({
-      mode: CollectionsModes.viewer,
+      mode: COLLECTIONS_MODES.viewer,
       definitions: VIEWER_DEFINITIONS,
       followedIds: FOLLOWED.map((definition) => definition.definition_id),
     });
@@ -255,10 +255,10 @@ describe('viewerCollectionsResolver', () => {
     const result = await run(
       viewerCollectionsResolver,
       { getUserCollections: () => of(VIEWER_DEFINITIONS), listFollowedCollections: fails },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.viewer, definitions: VIEWER_DEFINITIONS, followedIds: [] });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.viewer, definitions: VIEWER_DEFINITIONS, followedIds: [] });
   });
 
   it('distinguishes a private profile from a failed load', async () => {
@@ -268,16 +268,16 @@ describe('viewerCollectionsResolver', () => {
         getUserCollections: () => throwError(() => new HttpErrorResponse({ status: HttpStatusCode.Forbidden })),
         listFollowedCollections: () => of([]),
       },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
     const failed = await run(
       viewerCollectionsResolver,
       { getUserCollections: fails, listFollowedCollections: () => of([]) },
-      { [RouteParams.sub]: OTHER_SUB },
+      { [ROUTE_PARAMS.sub]: OTHER_SUB },
     );
 
-    expect(forbidden).toEqual({ mode: CollectionsModes.viewerForbidden });
-    expect(failed).toEqual({ mode: CollectionsModes.viewerError });
+    expect(forbidden).toEqual({ mode: COLLECTIONS_MODES.viewerForbidden });
+    expect(failed).toEqual({ mode: COLLECTIONS_MODES.viewerError });
   });
 
   it('reports an error for a route with no sub without calling the api', async () => {
@@ -293,7 +293,7 @@ describe('viewerCollectionsResolver', () => {
       {},
     );
 
-    expect(result).toEqual({ mode: CollectionsModes.viewerError });
+    expect(result).toEqual({ mode: COLLECTIONS_MODES.viewerError });
     expect(called).toBe(false);
   });
 });

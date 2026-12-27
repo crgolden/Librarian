@@ -1,4 +1,4 @@
-export const ResolvedStatuses = {
+export const RESOLVED_STATUSES = {
   ok: 'ok',
   error: 'error',
   notFound: 'not-found',

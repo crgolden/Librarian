@@ -7,6 +7,12 @@ export const SERVER_TIMING_HEADER = 'Server-Timing';
 
 export const TRACE_PARENT_ENTRY = 'traceparent';
 
+const HEXADECIMAL_RADIX = 16;
+
+const TRACE_FLAGS_DIGITS = 2;
+
+const ZERO_DIGIT = '0';
+
 export function exposeTraceParentToBrowser(
   _req: Request,
   res: Response,
@@ -15,7 +21,7 @@ export function exposeTraceParentToBrowser(
   const spanContext = trace.getActiveSpan()?.spanContext();
 
   if (spanContext && isSpanContextValid(spanContext)) {
-    const flags = spanContext.traceFlags.toString(16).padStart(2, '0');
+    const flags = spanContext.traceFlags.toString(HEXADECIMAL_RADIX).padStart(TRACE_FLAGS_DIGITS, ZERO_DIGIT);
     const traceParent = [
       TRACE_PARENT_VERSION,
       spanContext.traceId,

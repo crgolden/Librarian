@@ -3,16 +3,16 @@ import { ResolveFn } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { CuratorService } from '../curator/curator.service';
 import { ProfileLinkResponse, ProfileLinkSiteResponse, ProfileSettingsResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 
 export type ResolvedProfileSettings =
   | {
-      status: typeof ResolvedStatuses.ok;
+      status: typeof RESOLVED_STATUSES.ok;
       settings: ProfileSettingsResponse;
       sites: ProfileLinkSiteResponse[];
       links: ProfileLinkResponse[];
     }
-  | { status: typeof ResolvedStatuses.error };
+  | { status: typeof RESOLVED_STATUSES.error };
 
 export const profileSettingsResolver: ResolveFn<ResolvedProfileSettings> = () => {
   const curator = inject(CuratorService);
@@ -21,7 +21,7 @@ export const profileSettingsResolver: ResolveFn<ResolvedProfileSettings> = () =>
     sites: curator.listProfileLinkSites(),
     links: curator.getProfileLinks(),
   }).pipe(
-    map((resolved): ResolvedProfileSettings => ({ status: ResolvedStatuses.ok, ...resolved })),
-    catchError(() => of<ResolvedProfileSettings>({ status: ResolvedStatuses.error })),
+    map((resolved): ResolvedProfileSettings => ({ status: RESOLVED_STATUSES.ok, ...resolved })),
+    catchError(() => of<ResolvedProfileSettings>({ status: RESOLVED_STATUSES.error })),
   );
 };

@@ -1,38 +1,45 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CuratorApi } from '../curator/curator-api';
+import { CURATOR_API } from '../curator/curator-api';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter, type Params } from '@angular/router';
 import { AppComponent } from '../app/app.component';
 import { AuthService } from '../auth/auth.service';
-import { BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
+import { BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
 import { BehaviorSubject } from 'rxjs';
 import { page, userEvent } from 'vitest/browser';
-import { LARGEST_PERCENT, lowercaseToken, newDisplayName, newId, newText, randomIntBetween } from '@crgolden/modules/testing';
-import { CssValues } from '../../e2e/css-constants';
-import { PsnGenreTokens, PsnStarRatings } from '../../e2e/psn-constants';
+import { LARGEST_PERCENT, lowercaseToken, newDisplayName, newId, newPositiveBelow, newText } from '@crgolden/modules/testing';
+import { CSS_VALUES } from '../../e2e/css-constants';
+import { PSN_GENRE_TOKENS, PSN_STAR_RATINGS } from '../../e2e/psn-constants';
 import e2eSettings from '../../e2e/e2e-settings.json';
-import { AppPaths, AppUrls, RouteDataKeys } from '../app/app-paths';
+import { APP_PATHS, APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
 import {
-  ConsolePlatforms,
-  LibraryEntrySources,
-  LibrarySortFields,
-  TrophyMatches,
+  CONSOLE_PLATFORMS,
+  LIBRARY_ENTRY_SOURCES,
+  LIBRARY_SORT_FIELDS,
+  TROPHY_MATCHES,
   type LibraryGameResponse,
   type ManualCandidatesResponse,
   type StoreSearchResultResponse,
 } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { LibraryComponent } from './library.component';
 import { libraryHeaderId, librarySortArrowId, librarySortId } from './library-ids';
-import { LIBRARY_PAGE_SIZE, LibraryQueryParams } from './library.query';
+import { LIBRARY_PAGE_SIZE, LIBRARY_QUERY_PARAMS } from './library.query';
 import type { ResolvedLibrary } from './library.resolver';
 
-const LayoutSettings = e2eSettings.layout;
-const LibraryTolerancesPx = e2eSettings.library.tolerancesPx;
-const XL_VIEWPORT = e2eSettings.viewports.xl;
-const WIDEST_PSN_RATING = PsnStarRatings.largestTwoDecimalValue;
+const NO_TITLES = 0;
+
+const SINGLE_TITLE = 1;
+
+const UNMEASURED_PX = 0;
+
+const SINGLE_LINE = 1;
+
+const SUB_PIXEL_ROUNDING_TOLERANCE_PX = 1;
+
+const NO_OVERFLOW_PX = 0;
 
 function newRow(title: string = newText()): LibraryGameResponse {
   return {
@@ -46,25 +53,25 @@ function newRow(title: string = newText()): LibraryGameResponse {
     rawg_enriched: false,
     opencritic_enriched: false,
     percent_completed: null,
-    source: LibraryEntrySources.psn,
+    source: LIBRARY_ENTRY_SOURCES.psn,
     cover_image_url: null,
     platforms: [],
-    trophy_match: TrophyMatches.notAttempted,
+    trophy_match: TROPHY_MATCHES.notAttempted,
   };
 }
 
 function newLongTitle(): string {
-  return Array.from({ length: LayoutSettings.longTitleWordPairs }, newDisplayName).join(' ');
+  return Array.from({ length: e2eSettings.layout.longTitleWordPairs }, newDisplayName).join(' ');
 }
 
 function widestRow(title: string): LibraryGameResponse {
   return {
     ...newRow(title),
-    genre: PsnGenreTokens.rolePlayingGames,
+    genre: PSN_GENRE_TOKENS.rolePlayingGames,
     rawg_rating: LARGEST_PERCENT,
     opencritic_rating: LARGEST_PERCENT,
-    psn_rating: WIDEST_PSN_RATING,
-    platforms: [ConsolePlatforms.ps3, ConsolePlatforms.ps4, ConsolePlatforms.ps5],
+    psn_rating: PSN_STAR_RATINGS.largestTwoDecimalValue,
+    platforms: [CONSOLE_PLATFORMS.ps3, CONSOLE_PLATFORMS.ps4, CONSOLE_PLATFORMS.ps5],
     rawg_enriched: true,
     opencritic_enriched: true,
   };
@@ -72,13 +79,13 @@ function widestRow(title: string): LibraryGameResponse {
 
 function resolvedLibrary(games: LibraryGameResponse[], extras: Partial<{ total: number; hiddenCount: number }> = {}): ResolvedLibrary {
   return {
-    status: ResolvedStatuses.ok,
+    status: RESOLVED_STATUSES.ok,
     games,
     total: extras.total ?? games.length,
     genres: [...new Set(games.map((game) => game.genre).filter((genre): genre is string => genre !== null))],
     schedule: null,
     trophyProgress: null,
-    hiddenCount: extras.hiddenCount ?? 0,
+    hiddenCount: extras.hiddenCount ?? NO_TITLES,
     psPlus: null,
   };
 }
@@ -98,7 +105,7 @@ async function renderLibrary(
       {
         provide: ActivatedRoute,
         useValue: {
-          snapshot: { paramMap: convertToParamMap({}), data: { [RouteDataKeys.library]: resolved }, queryParams },
+          snapshot: { paramMap: convertToParamMap({}), data: { [ROUTE_DATA_KEYS.library]: resolved }, queryParams },
           queryParams: new BehaviorSubject<Params>(queryParams).asObservable(),
         },
       },
@@ -118,17 +125,17 @@ function tokenPx(token: string): number {
 }
 
 function brokeOntoASecondLine(header: { lines: number; drop: number }): boolean {
-  return header.lines > 1 || header.drop > LibraryTolerancesPx.sameLineTop;
+  return header.lines > SINGLE_LINE || header.drop > e2eSettings.library.tolerancesPx.sameLineTop;
 }
 
 function clearTheGenreCap(): void {
   for (const cell of document.querySelectorAll<HTMLElement>('[id^="library-genre-"]')) {
-    cell.style.maxWidth = CssValues.none;
+    cell.style.maxWidth = CSS_VALUES.none;
   }
 }
 
 function moreThanOnePage(): number {
-  return LIBRARY_PAGE_SIZE + randomIntBetween(1, LIBRARY_PAGE_SIZE);
+  return LIBRARY_PAGE_SIZE + newPositiveBelow(LIBRARY_PAGE_SIZE);
 }
 
 function required(selector: string): HTMLElement {
@@ -152,7 +159,7 @@ function newStoreHit(): StoreSearchResultResponse {
     game_id: null,
     default_product_id: newId(),
     name: newText(),
-    platforms: [ConsolePlatforms.ps5],
+    platforms: [CONSOLE_PLATFORMS.ps5],
     cover_image_url: null,
     classification: null,
     price: null,
@@ -169,12 +176,12 @@ async function openTheStoreMatchDialog(viewport: { width: number; height: number
   const candidates: ManualCandidatesResponse = {
     catalog: [],
     store: Array.from({ length: hitCount }, newStoreHit),
-    already_owned: 0,
+    already_owned: NO_TITLES,
     store_consulted: true,
     store_unavailable: null,
   };
   TestBed.inject(HttpTestingController)
-    .expectOne((request) => request.url.includes(CuratorApi.libraryManualCandidates))
+    .expectOne((request) => request.url.includes(CURATOR_API.libraryManualCandidates))
     .flush(candidates);
   await expect.poll(() => required('#library-store-match').checkVisibility()).toBe(true);
   await expect.poll(() => document.querySelectorAll('[id^="library-store-candidate-name-"]')).toHaveLength(hitCount);
@@ -187,29 +194,29 @@ describe('The library page in the app shell', () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
-        provideRouter([{ path: AppPaths.library, component: LibraryComponent, data: { [RouteDataKeys.library]: resolvedLibrary([]) } }]),
+        provideRouter([{ path: APP_PATHS.library, component: LibraryComponent, data: { [ROUTE_DATA_KEYS.library]: resolvedLibrary([]) } }]),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
       ],
     }).compileComponents();
     await resolveTestComponentResources();
     TestBed.inject(AuthService).refresh();
-    TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: ClaimTypes.sub, value: newId() }]);
+    TestBed.inject(HttpTestingController).expectOne(BFF_USER_RELATIVE_PATH).flush([{ type: CLAIM_TYPES.sub, value: newId() }]);
     const fixture = TestBed.createComponent(AppComponent);
 
-    await TestBed.inject(Router).navigateByUrl(AppUrls.library);
+    await TestBed.inject(Router).navigateByUrl(APP_URLS.library);
     fixture.detectChanges();
     await fixture.whenStable();
 
     const dataMeasure = tokenPx('--container-data');
-    expect(dataMeasure).toBeGreaterThan(0);
-    expect(Math.abs(required('#library-page').getBoundingClientRect().width - dataMeasure)).toBeLessThanOrEqual(1);
+    expect(dataMeasure).toBeGreaterThan(UNMEASURED_PX);
+    expect(Math.abs(required('#library-page').getBoundingClientRect().width - dataMeasure)).toBeLessThanOrEqual(SUB_PIXEL_ROUNDING_TOLERANCE_PX);
   });
 });
 
 describe('The Store-match dialog in a real browser', () => {
   it('takes the page’s ink, not the browser’s dialog default', async () => {
-    await renderLibrary(resolvedLibrary([]), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([]), e2eSettings.viewports.xl);
 
     expect(getComputedStyle(required('#library-store-match')).color, 'the UA stylesheet colours a dialog CanvasText').toBe(
       getComputedStyle(document.body).color,
@@ -220,11 +227,11 @@ describe('The Store-match dialog in a real browser', () => {
     const box = await openTheStoreMatchDialog(e2eSettings.viewports.desktop, e2eSettings.library.shortProposalStoreHitCount);
 
     const narrowMeasure = tokenPx('--container-narrow');
-    expect(narrowMeasure).toBeGreaterThan(0);
-    expect(Math.abs(box.left - (document.documentElement.clientWidth - box.right))).toBeLessThanOrEqual(LibraryTolerancesPx.dialogCentring);
-    expect(box.top).toBeGreaterThan(0);
+    expect(narrowMeasure).toBeGreaterThan(UNMEASURED_PX);
+    expect(Math.abs(box.left - (document.documentElement.clientWidth - box.right))).toBeLessThanOrEqual(e2eSettings.library.tolerancesPx.dialogCentring);
+    expect(box.top).toBeGreaterThan(UNMEASURED_PX);
     expect(Math.abs(box.width - narrowMeasure), 'without its own measure the dialog sizes to its candidates').toBeLessThanOrEqual(
-      LibraryTolerancesPx.dialogMeasure,
+      e2eSettings.library.tolerancesPx.dialogMeasure,
     );
   });
 
@@ -232,9 +239,9 @@ describe('The Store-match dialog in a real browser', () => {
     const box = await openTheStoreMatchDialog(e2eSettings.viewports.mobile, e2eSettings.library.shortProposalStoreHitCount);
 
     const rightGap = document.documentElement.clientWidth - box.right;
-    expect(box.left, 'at the narrow measure alone the dialog would overflow a phone').toBeGreaterThan(0);
-    expect(rightGap).toBeGreaterThan(0);
-    expect(Math.abs(box.left - rightGap)).toBeLessThanOrEqual(LibraryTolerancesPx.dialogCentring);
+    expect(box.left, 'at the narrow measure alone the dialog would overflow a phone').toBeGreaterThan(UNMEASURED_PX);
+    expect(rightGap).toBeGreaterThan(UNMEASURED_PX);
+    expect(Math.abs(box.left - rightGap)).toBeLessThanOrEqual(e2eSettings.library.tolerancesPx.dialogCentring);
   });
 
   it('scrolls a proposal longer than the screen inside the dialog', async () => {
@@ -242,43 +249,43 @@ describe('The Store-match dialog in a real browser', () => {
 
     const dialog = required('#library-store-match');
     expect(dialog.scrollHeight, 'the proposal must be longer than the dialog, or the bounds could not fail').toBeGreaterThan(dialog.clientHeight);
-    expect(box.top).toBeGreaterThan(0);
-    expect(document.documentElement.clientHeight - box.bottom, 'a long proposal runs past the bottom edge').toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThan(UNMEASURED_PX);
+    expect(document.documentElement.clientHeight - box.bottom, 'a long proposal runs past the bottom edge').toBeGreaterThan(UNMEASURED_PX);
   });
 });
 
 describe('The library table in a real browser', () => {
   it('sits the page count on the pager buttons’ centre line instead of stretching it', async () => {
-    await renderLibrary(resolvedLibrary(Array.from({ length: LIBRARY_PAGE_SIZE }, () => newRow()), { total: moreThanOnePage() }), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary(Array.from({ length: LIBRARY_PAGE_SIZE }, () => newRow()), { total: moreThanOnePage() }), e2eSettings.viewports.xl);
 
     const countHeight = ownHeight('#library-page-range');
-    expect(countHeight).toBeGreaterThan(0);
+    expect(countHeight).toBeGreaterThan(UNMEASURED_PX);
     expect(countHeight, 'a stretched count reports the row height while its text stays pinned to the top').toBeLessThan(
       required('#library-next').getBoundingClientRect().height,
     );
   });
 
   it('puts the search and the genre filter on one row', async () => {
-    await renderLibrary(resolvedLibrary([newRow()]), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([newRow()]), e2eSettings.viewports.xl);
 
     const search = required('#library-search').getBoundingClientRect();
     const filter = required('#library-genre-filter').getBoundingClientRect();
-    expect(Math.abs(search.top - filter.top)).toBeLessThan(LayoutSettings.sharedRowTopTolerancePx);
+    expect(Math.abs(search.top - filter.top)).toBeLessThan(e2eSettings.layout.sharedRowTopTolerancePx);
     expect(filter.width).toBeLessThan(search.width);
   });
 
   it('renders the per-page control at the pager’s meta size, not the body size', async () => {
-    await renderLibrary(resolvedLibrary(Array.from({ length: LIBRARY_PAGE_SIZE }, () => newRow()), { total: moreThanOnePage() }), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary(Array.from({ length: LIBRARY_PAGE_SIZE }, () => newRow()), { total: moreThanOnePage() }), e2eSettings.viewports.xl);
 
     expect(getComputedStyle(required('#library-page-size')).fontSize).toBe(getComputedStyle(required('#library-page-range')).fontSize);
   });
 
   it('keeps a sorted column’s arrow on its label’s line, which it would not without nowrap', async () => {
-    const headerId = `#${libraryHeaderId(LibrarySortFields.psnRating)}`;
-    const labelId = `#${librarySortId(LibrarySortFields.psnRating)}`;
-    const arrowId = `#${librarySortArrowId(LibrarySortFields.psnRating)}`;
+    const headerId = `#${libraryHeaderId(LIBRARY_SORT_FIELDS.psnRating)}`;
+    const labelId = `#${librarySortId(LIBRARY_SORT_FIELDS.psnRating)}`;
+    const arrowId = `#${librarySortArrowId(LIBRARY_SORT_FIELDS.psnRating)}`;
     await renderLibrary(resolvedLibrary([widestRow(newText()), widestRow(newLongTitle())]), e2eSettings.viewports.tableBetweenMdAndData, {
-      [LibraryQueryParams.sort]: LibrarySortFields.psnRating,
+      [LIBRARY_QUERY_PARAMS.sort]: LIBRARY_SORT_FIELDS.psnRating,
     });
     const lines = () => {
       const range = document.createRange();
@@ -287,29 +294,29 @@ describe('The library table in a real browser', () => {
     };
     const drop = () => required(arrowId).getBoundingClientRect().top - required(labelId).getBoundingClientRect().top;
     const renderedWhiteSpace = required(headerId).style.whiteSpace;
-    required(headerId).style.whiteSpace = CssValues.normal;
+    required(headerId).style.whiteSpace = CSS_VALUES.normal;
     const withoutNowrap = { lines: lines(), drop: drop() };
     required(headerId).style.whiteSpace = renderedWhiteSpace;
 
     const asRendered = { lines: lines(), drop: drop() };
 
     expect(brokeOntoASecondLine(withoutNowrap), 'with white-space cleared this column must break, or nothing here could fail').toBe(true);
-    expect(asRendered.lines).toBe(1);
-    expect(Math.abs(asRendered.drop)).toBeLessThanOrEqual(LibraryTolerancesPx.sameLineTop);
+    expect(asRendered.lines).toBe(SINGLE_LINE);
+    expect(Math.abs(asRendered.drop)).toBeLessThanOrEqual(e2eSettings.library.tolerancesPx.sameLineTop);
   });
 
   it('fits the table in its card at the xl measure with every column at its widest', async () => {
-    await renderLibrary(resolvedLibrary([widestRow(newText()), widestRow(newLongTitle())], { hiddenCount: 1 }), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([widestRow(newText()), widestRow(newLongTitle())], { hiddenCount: SINGLE_TITLE }), e2eSettings.viewports.xl);
 
     const scroll = required('#library-table-scroll');
-    expect(scroll.clientWidth).toBeGreaterThan(0);
+    expect(scroll.clientWidth).toBeGreaterThan(UNMEASURED_PX);
     expect(scroll.scrollWidth, 'the table scrolls sideways inside its card and hides a column').toBeLessThanOrEqual(scroll.clientWidth);
   });
 
   it('puts the Hide control on its own line under the title, whatever the title’s length', async () => {
     const shortRow = widestRow(newText());
     const longRow = widestRow(newLongTitle());
-    await renderLibrary(resolvedLibrary([shortRow, longRow]), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([shortRow, longRow]), e2eSettings.viewports.xl);
     const gapUnder = (row: LibraryGameResponse): number => {
       const title = `#library-row-${row.game_id} [id^="library-title-"]`;
       return required(`#library-hide-${row.game_id}`).getBoundingClientRect().top - (required(title).getBoundingClientRect().top + ownHeight(title));
@@ -318,16 +325,16 @@ describe('The library table in a real browser', () => {
     const shortGap = gapUnder(shortRow);
     const longGap = gapUnder(longRow);
 
-    expect(shortGap).toBeGreaterThanOrEqual(0);
-    expect(longGap).toBeGreaterThanOrEqual(0);
+    expect(shortGap).toBeGreaterThanOrEqual(UNMEASURED_PX);
+    expect(longGap).toBeGreaterThanOrEqual(UNMEASURED_PX);
     expect(Math.round(shortGap), 'the gap under a title differs with its length').toBe(Math.round(longGap));
   });
 
   it('sizes the hidden-games toggle to its content, not to the card', async () => {
-    await renderLibrary(resolvedLibrary([widestRow(newText())], { hiddenCount: 1 }), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([widestRow(newText())], { hiddenCount: SINGLE_TITLE }), e2eSettings.viewports.xl);
 
     expect(required('#library-show-hidden').getBoundingClientRect().width).toBeLessThan(
-      required('#library-table-card').getBoundingClientRect().width * LayoutSettings.contentSizedWidthFraction,
+      required('#library-table-card').getBoundingClientRect().width * e2eSettings.layout.contentSizedWidthFraction,
     );
   });
 
@@ -335,10 +342,10 @@ describe('The library table in a real browser', () => {
     const titles = [newText(), newText()].sort((left, right) => left.localeCompare(right));
     await renderLibrary(
       resolvedLibrary([
-        { ...newRow(titles[0]), genre: PsnGenreTokens.rolePlayingGames },
-        { ...newRow(titles[1]), genre: lowercaseToken(randomIntBetween(1, e2eSettings.library.ordinaryGenreLengthCeiling)) },
+        { ...newRow(titles[0]), genre: PSN_GENRE_TOKENS.rolePlayingGames },
+        { ...newRow(titles[1]), genre: lowercaseToken(newPositiveBelow(e2eSettings.library.ordinaryGenreLengthCeiling)) },
       ]),
-      XL_VIEWPORT,
+      e2eSettings.viewports.xl,
     );
     const rawToken = required('#library-genre-0');
     const ordinary = required('#library-genre-1');
@@ -348,22 +355,22 @@ describe('The library table in a real browser', () => {
 
     clearTheGenreCap();
 
-    expect(rawToken.getAttribute('title')).toBe(PsnGenreTokens.rolePlayingGames);
-    expect(rawOverflow, 'the raw token is not clipped, so the column is sized by the widest vocabulary token again').toBeGreaterThan(0);
-    expect(ordinaryOverflow, 'the cap also clips an ordinary genre').toBe(0);
+    expect(rawToken.getAttribute('title')).toBe(PSN_GENRE_TOKENS.rolePlayingGames);
+    expect(rawOverflow, 'the raw token is not clipped, so the column is sized by the widest vocabulary token again').toBeGreaterThan(UNMEASURED_PX);
+    expect(ordinaryOverflow, 'the cap also clips an ordinary genre').toBe(NO_OVERFLOW_PX);
     expect(capped, 'clearing the cap left the column the same width, so the cap measures nothing').toBeLessThan(
       required('#library-header-genre').getBoundingClientRect().width,
     );
   });
 
   it('keeps the manual-add search field and its button on one row with a gap', async () => {
-    await renderLibrary(resolvedLibrary([]), XL_VIEWPORT);
+    await renderLibrary(resolvedLibrary([]), e2eSettings.viewports.xl);
 
     await userEvent.click(required('#library-add-manual-toggle'));
 
     const input = required('#library-manual-search').getBoundingClientRect();
     const button = required('#library-manual-search-submit').getBoundingClientRect();
-    const midline = (box: DOMRect): number => box.top + box.height * LayoutSettings.midlineFraction;
+    const midline = (box: DOMRect): number => box.top + box.height * e2eSettings.layout.midlineFraction;
     expect(Math.abs(midline(input) - midline(button))).toBeLessThan(
       e2eSettings.library.tolerancesPx.searchRowCentre,
     );

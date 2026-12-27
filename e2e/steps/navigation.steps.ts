@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import e2eSettings from '../e2e-settings.json';
-import { AppUrls } from '../../src/app/app-paths';
+import { APP_URLS } from '../../src/app/app-paths';
 import { ANONYMOUS_NAV_LINKS, PRIMARY_NAV_LINKS, type NavLink } from '../../src/app/nav/nav-links';
 import { Given, Then, When } from './fixtures.js';
 
@@ -24,38 +24,38 @@ Given('I am on a phone', async ({ page }) => {
 });
 
 When('I choose consoles and storage from the side rail', async ({ page }) => {
-  await page.goto(AppUrls.home);
-  await page.locator(`#nav-rail-${positionOf(PRIMARY_NAV_LINKS, AppUrls.consoles)}`).click();
+  await page.goto(APP_URLS.home);
+  await page.locator(`#nav-rail-${positionOf(PRIMARY_NAV_LINKS, APP_URLS.consoles)}`).click();
 });
 
 When('I choose my profile from the side rail', async ({ page }) => {
-  await page.goto(AppUrls.catalog);
-  await page.locator(`#nav-rail-${positionOf(PRIMARY_NAV_LINKS, AppUrls.profile)}`).click();
+  await page.goto(APP_URLS.catalog);
+  await page.locator(`#nav-rail-${positionOf(PRIMARY_NAV_LINKS, APP_URLS.profile)}`).click();
 });
 
 When('I choose the catalog from the tab bar', async ({ page }) => {
-  await page.goto(AppUrls.home);
-  await page.locator(`#nav-tab-${positionOf(TAB_LINKS, AppUrls.catalog)}`).click();
+  await page.goto(APP_URLS.home);
+  await page.locator(`#nav-tab-${positionOf(TAB_LINKS, APP_URLS.catalog)}`).click();
 });
 
 When('I choose my profile from the More sheet', async ({ page }) => {
-  await page.goto(AppUrls.home);
+  await page.goto(APP_URLS.home);
   await page.locator('#nav-tab-more').click();
   await expect(page.locator('#nav-sheet')).toBeVisible();
-  await page.locator(`#nav-sheet-link-${positionOf(SHEET_LINKS, AppUrls.profile)}`).click();
+  await page.locator(`#nav-sheet-link-${positionOf(SHEET_LINKS, APP_URLS.profile)}`).click();
 });
 
 When('I choose the catalog from the side rail', async ({ page }) => {
-  await page.goto(AppUrls.home);
-  await page.locator(`#nav-rail-${positionOf(ANONYMOUS_NAV_LINKS, AppUrls.catalog)}`).click();
+  await page.goto(APP_URLS.home);
+  await page.locator(`#nav-rail-${positionOf(ANONYMOUS_NAV_LINKS, APP_URLS.catalog)}`).click();
 });
 
 Then('I am on my consoles and storage', async ({ page }) => {
-  await page.waitForURL(`**${AppUrls.consoles}`);
+  await page.waitForURL(`**${APP_URLS.consoles}`);
 });
 
 Then('I am on the catalog', async ({ page }) => {
-  await page.waitForURL(`**${AppUrls.catalog}`);
+  await page.waitForURL(`**${APP_URLS.catalog}`);
 });
 
 Then('the More sheet is closed', async ({ page }) => {

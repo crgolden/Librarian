@@ -1,6 +1,6 @@
 export const SITE_NAME = 'Librarian';
 
-export const PageTitles = {
+export const PAGE_TITLES = {
   account: 'Account',
   catalog: 'Catalog',
   game: 'Game',
@@ -21,7 +21,7 @@ export const PageTitles = {
   pageNotFound: 'Page Not Found',
 } as const;
 
-export const NavLabels = {
+export const NAV_LABELS = {
   home: 'Home',
   privacy: 'Privacy',
   signIn: 'Sign in',

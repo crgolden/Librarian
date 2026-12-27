@@ -7,9 +7,15 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { homeSummaryResolver, HomeSummary } from './home.resolver';
 import { AdminService } from '../admin/admin.service';
 import { AuthService } from '../auth/auth.service';
-import { CollectionKinds, CollectionVisibilities, DefinitionResponse, MeResponse } from '../curator/curator.models';
-import { CuratorApi, CuratorQueryParams } from '../curator/curator-api';
+import { COLLECTION_KINDS, COLLECTION_VISIBILITIES, DefinitionResponse, MeResponse } from '../curator/curator.models';
+import { CURATOR_API, CURATOR_QUERY_PARAMS } from '../curator/curator-api';
 import { newCount, newEmailAddress, newId } from '@crgolden/modules/testing';
+
+const NO_TITLES = 0;
+
+const SMALLEST_PAGE = 1;
+
+const SINGLE_COLLECTION = 1;
 
 const LIBRARY_TOTAL = newCount();
 const FIRST_COLLECTION_ITEMS = newCount();
@@ -20,7 +26,7 @@ function definition(definitionId: string, itemCount: number): DefinitionResponse
     definition_id: definitionId,
     name: definitionId,
     description: null,
-    kind: CollectionKinds.filterList,
+    kind: COLLECTION_KINDS.filterList,
     console_id: null,
     genre_filter: [],
     min_score: null,
@@ -30,7 +36,7 @@ function definition(definitionId: string, itemCount: number): DefinitionResponse
     sort_order: null,
     exclude_installed_on: [],
     install_target_console_id: null,
-    visibility: CollectionVisibilities.private,
+    visibility: COLLECTION_VISIBILITIES.private,
     share_slug: null,
     item_count: itemCount,
   };
@@ -72,11 +78,11 @@ describe('homeSummaryResolver', () => {
     const httpMock = configure(true);
     const resultPromise = firstValueFrom(resolve());
 
-    httpMock.expectOne((request) => request.url === CuratorApi.library).flush({ games: [], total: LIBRARY_TOTAL });
+    httpMock.expectOne((request) => request.url === CURATOR_API.library).flush({ games: [], total: LIBRARY_TOTAL });
     httpMock
-      .expectOne(CuratorApi.collections)
+      .expectOne(CURATOR_API.collections)
       .flush(TWO_COLLECTIONS);
-    httpMock.expectOne(CuratorApi.me).flush(me);
+    httpMock.expectOne(CURATOR_API.me).flush(me);
 
     expect(await resultPromise).toEqual({
       libraryTotal: LIBRARY_TOTAL,
@@ -91,11 +97,11 @@ describe('homeSummaryResolver', () => {
     const httpMock = configure(true);
     const resultPromise = firstValueFrom(resolve());
 
-    httpMock.expectOne((request) => request.url === CuratorApi.library).flush({ games: [], total: FIRST_COLLECTION_ITEMS });
+    httpMock.expectOne((request) => request.url === CURATOR_API.library).flush({ games: [], total: FIRST_COLLECTION_ITEMS });
     httpMock
-      .expectOne(CuratorApi.collections)
+      .expectOne(CURATOR_API.collections)
       .flush(TWO_COLLECTIONS);
-    httpMock.expectOne(CuratorApi.me).flush(me);
+    httpMock.expectOne(CURATOR_API.me).flush(me);
 
     expect(await resultPromise).toEqual({
       libraryTotal: FIRST_COLLECTION_ITEMS,
@@ -110,12 +116,12 @@ describe('homeSummaryResolver', () => {
     const httpMock = configure(true);
     const resultPromise = firstValueFrom(resolve());
 
-    const request = httpMock.expectOne((candidate) => candidate.url === CuratorApi.library);
-    expect(request.request.params.get(CuratorQueryParams.limit)).toBe('1');
+    const request = httpMock.expectOne((candidate) => candidate.url === CURATOR_API.library);
+    expect(request.request.params.get(CURATOR_QUERY_PARAMS.limit)).toBe(String(SMALLEST_PAGE));
 
-    request.flush({ games: [], total: 0 });
-    httpMock.expectOne(CuratorApi.collections).flush([]);
-    httpMock.expectOne(CuratorApi.me).flush(me);
+    request.flush({ games: [], total: NO_TITLES });
+    httpMock.expectOne(CURATOR_API.collections).flush([]);
+    httpMock.expectOne(CURATOR_API.me).flush(me);
     await resultPromise;
     httpMock.verify();
   });
@@ -125,7 +131,7 @@ describe('homeSummaryResolver', () => {
     const resultPromise = firstValueFrom(resolve());
 
     httpMock
-      .expectOne((request) => request.url === CuratorApi.library)
+      .expectOne((request) => request.url === CURATOR_API.library)
       .flush(null, { status: HttpStatusCode.InternalServerError, statusText: HttpStatusCode[HttpStatusCode.InternalServerError] });
 
     expect(await resultPromise).toBeNull();
@@ -135,13 +141,13 @@ describe('homeSummaryResolver', () => {
     const httpMock = configure(true);
     const resultPromise = firstValueFrom(resolve());
 
-    httpMock.expectOne((request) => request.url === CuratorApi.library).flush({ games: [], total: LIBRARY_TOTAL });
-    httpMock.expectOne(CuratorApi.collections).flush([definition(newId(), FIRST_COLLECTION_ITEMS)]);
-    httpMock.expectOne(CuratorApi.me).flush(null, { status: HttpStatusCode.ServiceUnavailable, statusText: HttpStatusCode[HttpStatusCode.ServiceUnavailable] });
+    httpMock.expectOne((request) => request.url === CURATOR_API.library).flush({ games: [], total: LIBRARY_TOTAL });
+    httpMock.expectOne(CURATOR_API.collections).flush([definition(newId(), FIRST_COLLECTION_ITEMS)]);
+    httpMock.expectOne(CURATOR_API.me).flush(null, { status: HttpStatusCode.ServiceUnavailable, statusText: HttpStatusCode[HttpStatusCode.ServiceUnavailable] });
 
     expect(await resultPromise).toEqual({
       libraryTotal: LIBRARY_TOTAL,
-      collectionCount: 1,
+      collectionCount: SINGLE_COLLECTION,
       collectionEntries: FIRST_COLLECTION_ITEMS,
       linked: null,
     });
@@ -152,14 +158,14 @@ describe('homeSummaryResolver', () => {
     const httpMock = configure(true);
     const resultPromise = firstValueFrom(resolve());
 
-    httpMock.expectOne((request) => request.url === CuratorApi.library).flush({ games: [], total: 0 });
-    httpMock.expectOne(CuratorApi.collections).flush([]);
-    httpMock.expectOne(CuratorApi.me).flush(me);
+    httpMock.expectOne((request) => request.url === CURATOR_API.library).flush({ games: [], total: NO_TITLES });
+    httpMock.expectOne(CURATOR_API.collections).flush([]);
+    httpMock.expectOne(CURATOR_API.me).flush(me);
     await resultPromise;
 
     expect(TestBed.inject(AdminService).isAdmin()).toBe(false);
 
-    httpMock.expectNone(CuratorApi.me);
+    httpMock.expectNone(CURATOR_API.me);
     httpMock.verify();
   });
 });

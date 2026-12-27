@@ -7,36 +7,45 @@ import { CuratorService } from '../curator/curator.service';
 import {
   ProfileLinkResponse,
   ProfileLinkSiteResponse,
-  ProfileSettingKeys,
+  PROFILE_SETTING_KEYS,
   ProfileSettingsResponse,
 } from '../curator/curator.models';
 import { BreadcrumbComponent, BreadcrumbItem } from '../app/shared/breadcrumb/breadcrumb.component';
 import { ResolvedProfileSettings } from './profile-settings.resolver';
-import { AppUrls, RouteDataKeys } from '../app/app-paths';
-import { MetaNames, RobotsDirectives } from '../shared/seo-contract';
-import { LINK_SAVE_ERROR, PROFILE_SETTINGS_LOAD_ERROR, SETTING_UPDATE_ERROR } from './profile.messages';
-import { PageTitles } from '../shared/page-title';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { APP_URLS, ROUTE_DATA_KEYS } from '../app/app-paths';
+import { META_NAMES, ROBOTS_DIRECTIVES } from '../shared/seo-contract';
+import {
+  LINK_REMOVE_ERROR,
+  LINK_SAVE_ERROR,
+  PROFILE_SETTINGS_LOAD_ERROR,
+  SETTINGS_CRUMB_LABEL,
+  SETTING_UPDATE_ERROR,
+} from './profile.messages';
+import { PAGE_TITLES } from '../shared/page-title';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+import { trimmedOrNull } from '../shared/control-value';
 
 const HANDLE_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
+
+const TEMPLATE_URL = './profile-settings.component.html';
 
 @Component({
   selector: 'app-profile-settings',
   imports: [FormsModule, RouterLink, BreadcrumbComponent, ButtonGhostSmallDirective, CardDirective, PageSectionDirective],
-  templateUrl: './profile-settings.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileSettingsComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
-  protected readonly settingKeys = ProfileSettingKeys;
+  protected readonly appUrls = APP_URLS;
+  protected readonly settingKeys = PROFILE_SETTING_KEYS;
 
   private readonly curator = inject(CuratorService);
   private readonly meta = inject(Meta);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly breadcrumbItems: BreadcrumbItem[] = [
-    { label: PageTitles.profile, link: [AppUrls.profile] },
-    { label: 'Settings' },
+    { label: PAGE_TITLES.profile, link: [APP_URLS.profile] },
+    { label: SETTINGS_CRUMB_LABEL },
   ];
 
   protected readonly settings = signal<ProfileSettingsResponse | null>(null);
@@ -48,13 +57,13 @@ export class ProfileSettingsComponent implements OnInit {
   protected readonly links = signal<ProfileLinkResponse[]>([]);
   protected readonly savingLink = signal<string | null>(null);
   protected readonly linkError = signal<string | null>(null);
-  protected readonly handleDrafts = signal<Record<string, string>>({});
+  protected readonly handleDrafts = signal<Record<string, string | null>>({});
 
   ngOnInit(): void {
-    this.meta.updateTag({ name: MetaNames.robots, content: RobotsDirectives.noIndexNoFollow });
+    this.meta.updateTag({ name: META_NAMES.robots, content: ROBOTS_DIRECTIVES.noIndexNoFollow });
 
-    const resolved = this.route.snapshot.data[RouteDataKeys.settings] as ResolvedProfileSettings;
-    if (resolved.status === ResolvedStatuses.error) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.settings] as ResolvedProfileSettings;
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.loadError.set(PROFILE_SETTINGS_LOAD_ERROR);
       return;
     }
@@ -69,19 +78,14 @@ export class ProfileSettingsComponent implements OnInit {
   }
 
   private trimmedHandleFor(siteKey: string): string | null {
-    const draft = this.handleFor(siteKey);
-    if (draft === null) {
-      return null;
-    }
-    const trimmed = draft.trim();
-    return trimmed.length === 0 ? null : trimmed;
+    return trimmedOrNull(this.handleFor(siteKey));
   }
 
   protected linkFor(siteKey: string): ProfileLinkResponse | null {
     return this.links().find((link) => link.site_key === siteKey) ?? null;
   }
 
-  protected onHandleInput(siteKey: string, value: string): void {
+  protected onHandleInput(siteKey: string, value: string | null): void {
     this.handleDrafts.update((drafts) => ({ ...drafts, [siteKey]: value }));
   }
 
@@ -121,12 +125,12 @@ export class ProfileSettingsComponent implements OnInit {
     this.curator.deleteProfileLink(siteKey).subscribe({
       next: () => {
         this.setLinks(this.links().filter((link) => link.site_key !== siteKey));
-        this.onHandleInput(siteKey, '');
+        this.onHandleInput(siteKey, null);
         this.savingLink.set(null);
       },
       error: () => {
         this.savingLink.set(null);
-        this.linkError.set('Failed to remove the link. Please try again.');
+        this.linkError.set(LINK_REMOVE_ERROR);
       },
     });
   }

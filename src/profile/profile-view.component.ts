@@ -20,20 +20,23 @@ import { PublicProfileResponse } from '../curator/curator.models';
 import { ResolvedProfile } from './profile.resolver';
 import { AvatarComponent } from '../shared/avatar/avatar.component';
 import { CatalogMetaDirective, StampLabelDirective } from '../shared/primitives/typography';
-import { AppUrls, FollowListKinds, RouteDataKeys, RouteParams } from '../app/app-paths';
-import { MetaNames, RobotsDirectives } from '../shared/seo-contract';
+import { APP_URLS, FOLLOW_LIST_KINDS, ROUTE_DATA_KEYS, ROUTE_PARAMS } from '../app/app-paths';
+import { META_NAMES, ROBOTS_DIRECTIVES } from '../shared/seo-contract';
 import {
   FOLLOW_USER_ERROR,
   FRIEND_REQUEST_ERROR,
   PROFILE_LOAD_ERROR,
   PSN_ACCOUNT_FALLBACK_NAME,
   SIGNED_IN_USER_UNKNOWN_ERROR,
+  STAT_TILE_CAPTIONS,
   TROPHIES_OFF_NOTICE,
-  StatTileCaptions,
+  UNFOLLOW_USER_ERROR,
   UNLINKED_USER_NAME,
   statTileAccessibleName,
 } from './profile.messages';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
+
+const TEMPLATE_URL = './profile-view.component.html';
 
 @Component({
   selector: 'app-profile-view',
@@ -48,7 +51,7 @@ import { ResolvedStatuses } from '../shared/resolved-status';
     CatalogMetaDirective,
     StampLabelDirective,
   ],
-  templateUrl: './profile-view.component.html',
+  templateUrl: TEMPLATE_URL,
   changeDetection: ChangeDetectionStrategy.OnPush,
   viewProviders: [
     provideIcons({
@@ -64,7 +67,7 @@ import { ResolvedStatuses } from '../shared/resolved-status';
   ],
 })
 export class ProfileViewComponent implements OnInit {
-  protected readonly appUrls = AppUrls;
+  protected readonly appUrls = APP_URLS;
   protected readonly trophiesOffNotice = TROPHIES_OFF_NOTICE;
 
   private readonly route = inject(ActivatedRoute);
@@ -87,28 +90,28 @@ export class ProfileViewComponent implements OnInit {
   protected readonly friendRequestSent = signal(false);
   protected readonly friendRequestError = signal<string | null>(null);
 
-  protected readonly followersLink = signal<string[]>([AppUrls.profile, FollowListKinds.followers]);
-  protected readonly followingLink = signal<string[]>([AppUrls.profile, FollowListKinds.following]);
-  protected readonly libraryLink = signal<string[]>([AppUrls.library]);
-  protected readonly collectionsLink = signal<string[]>([AppUrls.collections]);
+  protected readonly followersLink = signal<string[]>([APP_URLS.profile, FOLLOW_LIST_KINDS.followers]);
+  protected readonly followingLink = signal<string[]>([APP_URLS.profile, FOLLOW_LIST_KINDS.following]);
+  protected readonly libraryLink = signal<string[]>([APP_URLS.library]);
+  protected readonly collectionsLink = signal<string[]>([APP_URLS.collections]);
 
   ngOnInit(): void {
-    this.meta.updateTag({ name: MetaNames.robots, content: RobotsDirectives.noIndexNoFollow });
+    this.meta.updateTag({ name: META_NAMES.robots, content: ROBOTS_DIRECTIVES.noIndexNoFollow });
 
-    const routeSub = this.route.snapshot.paramMap.get(RouteParams.sub);
+    const routeSub = this.route.snapshot.paramMap.get(ROUTE_PARAMS.sub);
     if (routeSub !== null) {
-      this.followersLink.set([AppUrls.users, routeSub, FollowListKinds.followers]);
-      this.followingLink.set([AppUrls.users, routeSub, FollowListKinds.following]);
-      this.libraryLink.set([AppUrls.library, routeSub]);
-      this.collectionsLink.set([AppUrls.collections, routeSub]);
+      this.followersLink.set([APP_URLS.users, routeSub, FOLLOW_LIST_KINDS.followers]);
+      this.followingLink.set([APP_URLS.users, routeSub, FOLLOW_LIST_KINDS.following]);
+      this.libraryLink.set([APP_URLS.library, routeSub]);
+      this.collectionsLink.set([APP_URLS.collections, routeSub]);
     }
 
-    const resolved = this.route.snapshot.data[RouteDataKeys.profile] as ResolvedProfile;
-    if (resolved.status === ResolvedStatuses.noUser) {
+    const resolved = this.route.snapshot.data[ROUTE_DATA_KEYS.profile] as ResolvedProfile;
+    if (resolved.status === RESOLVED_STATUSES.noUser) {
       this.loadError.set(SIGNED_IN_USER_UNKNOWN_ERROR);
       return;
     }
-    if (resolved.status === ResolvedStatuses.error) {
+    if (resolved.status === RESOLVED_STATUSES.error) {
       this.loadError.set(PROFILE_LOAD_ERROR);
       return;
     }
@@ -154,7 +157,7 @@ export class ProfileViewComponent implements OnInit {
     return profile.identity?.online_id ?? (profile.psn_account_id ? PSN_ACCOUNT_FALLBACK_NAME : UNLINKED_USER_NAME);
   }
 
-  protected readonly captions = StatTileCaptions;
+  protected readonly captions = STAT_TILE_CAPTIONS;
   protected readonly tileName = statTileAccessibleName;
 
   protected trophiesEarnedTotal(profile: PublicProfileResponse): number {
@@ -206,7 +209,7 @@ export class ProfileViewComponent implements OnInit {
       },
       error: () => {
         this.followBusy.set(false);
-        this.followError.set('Unable to unfollow this user.');
+        this.followError.set(UNFOLLOW_USER_ERROR);
       },
     });
   }

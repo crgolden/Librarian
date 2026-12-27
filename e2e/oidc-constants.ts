@@ -1,4 +1,4 @@
-export const OidcConstants = {
+export const OIDC_CONSTANTS = {
   discoveryPath: '/.well-known/openid-configuration',
   responseTypes: {
     code: 'code',
@@ -24,7 +24,7 @@ export const OidcConstants = {
   },
 } as const;
 
-export const JoseConstants = {
+export const JOSE_CONSTANTS = {
   algorithms: {
     rs256: 'RS256',
   },

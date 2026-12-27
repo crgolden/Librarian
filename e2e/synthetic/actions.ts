@@ -1,17 +1,19 @@
 import { hasPrefix, isVisible, pickFromPrefix, prefixLocator, type Rng, type WalkerAction } from '@crgolden/modules/synthetic-walker';
 import { expect, type Locator, type Page } from '@playwright/test';
 import walkerSettings from './walker-settings.json';
-import { PlaywrightConstants } from '../playwright-constants';
-import { AppUrls } from '../../src/app/app-paths';
-import { CuratorApi } from '../../src/curator/curator-api';
-import { HttpMethods } from '../../src/bff/http-headers';
-import { NAV_RAIL_SIGNOUT_ID, SiteNavIdPrefixes } from '../../src/app/nav/site-nav-ids';
+import { PLAYWRIGHT_CONSTANTS } from '../playwright-constants';
+import { APP_URLS } from '../../src/app/app-paths';
+import { CURATOR_API } from '../../src/curator/curator-api';
+import { HTTP_METHODS } from '../../src/bff/http-headers';
+import { NAV_RAIL_SIGNOUT_ID, SITE_NAV_ID_PREFIXES } from '../../src/app/nav/site-nav-ids';
 import { CATALOG_TITLE_ID_PREFIX } from '../../src/catalog/catalog-ids';
 
-const ACTION_WEIGHTS: Readonly<Record<string, number | undefined>> = walkerSettings.actionWeights;
+const UNFILTERED_OPTION_ONLY = 1;
+
+const ACTION_WEIGHTS = new Map<string, number>(Object.entries(walkerSettings.actionWeights));
 
 function weightOf(actionName: string): number {
-  const weight = ACTION_WEIGHTS[actionName];
+  const weight = ACTION_WEIGHTS.get(actionName);
   if (weight === undefined) {
     throw new Error(`walker-settings.json names no weight for the '${actionName}' action.`);
   }
@@ -31,7 +33,7 @@ async function followLink(page: Page, link: Locator): Promise<void> {
 
 async function expectLibraryReloaded(page: Page, act: () => Promise<void>): Promise<void> {
   const reloaded = page.waitForResponse(
-    response => response.request().method() === HttpMethods.get && new URL(response.url()).pathname.endsWith(CuratorApi.library),
+    response => response.request().method() === HTTP_METHODS.get && new URL(response.url()).pathname.endsWith(CURATOR_API.library),
   );
   await act();
   await reloaded;
@@ -44,14 +46,14 @@ function indexOtherThan(rng: Rng, count: number, current: number): number {
   return drawn >= current ? drawn + 1 : drawn;
 }
 
-const NAV_RAIL_SELECTOR = `[id^="${SiteNavIdPrefixes.railLink}"]:not([id^="${SiteNavIdPrefixes.railIcon}"]):not([id^="${SiteNavIdPrefixes.railLabel}"]):not(#${NAV_RAIL_SIGNOUT_ID})`;
+const NAV_RAIL_SELECTOR = `[id^="${SITE_NAV_ID_PREFIXES.railLink}"]:not([id^="${SITE_NAV_ID_PREFIXES.railIcon}"]):not([id^="${SITE_NAV_ID_PREFIXES.railLabel}"]):not(#${NAV_RAIL_SIGNOUT_ID})`;
 
 const unweightedActions: readonly Omit<WalkerAction, 'weight'>[] = [
   {
     name: 'go home',
     available: () => Promise.resolve(true),
     run: async page => {
-      await page.goto(AppUrls.home);
+      await page.goto(APP_URLS.home);
       await expectRendered(page.locator('#page-title'));
     },
   },
@@ -69,7 +71,7 @@ const unweightedActions: readonly Omit<WalkerAction, 'weight'>[] = [
     name: 'browse the catalog',
     available: () => Promise.resolve(true),
     run: async page => {
-      await page.goto(AppUrls.catalog);
+      await page.goto(APP_URLS.catalog);
       await expectRendered(page.locator('#page-title'));
     },
   },
@@ -91,7 +93,7 @@ const unweightedActions: readonly Omit<WalkerAction, 'weight'>[] = [
   },
   {
     name: 'filter the library by genre',
-    available: async page => (await isVisible(page, '#library-genre-filter')) && (await page.locator('#library-genre-filter option').count()) > 1,
+    available: async page => (await isVisible(page, '#library-genre-filter')) && (await page.locator('#library-genre-filter option').count()) > UNFILTERED_OPTION_ONLY,
     run: async (page, rng) => {
       const filter = page.locator('#library-genre-filter');
       const optionCount = await filter.locator('option').count();
@@ -119,7 +121,7 @@ const unweightedActions: readonly Omit<WalkerAction, 'weight'>[] = [
     name: 'read the FAQ',
     available: () => Promise.resolve(true),
     run: async (page, rng) => {
-      await page.goto(AppUrls.faq);
+      await page.goto(APP_URLS.faq);
       await expectRendered(page.locator('#faq-content'));
       const tocLinks = prefixLocator(page, 'toc-link-');
       await tocLinks.first().waitFor();
@@ -131,8 +133,8 @@ const unweightedActions: readonly Omit<WalkerAction, 'weight'>[] = [
     name: 'flip the color scheme',
     available: () => Promise.resolve(true),
     run: async (page, rng) => {
-      await page.emulateMedia({ colorScheme: rng.pick(Object.values(PlaywrightConstants.colorSchemes)) });
-      await page.goto(AppUrls.home);
+      await page.emulateMedia({ colorScheme: rng.pick(Object.values(PLAYWRIGHT_CONSTANTS.colorSchemes)) });
+      await page.goto(APP_URLS.home);
       await expectRendered(page.locator('#page-title'));
     },
   },

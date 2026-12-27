@@ -4,21 +4,18 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { page } from 'vitest/browser';
 import { newId, newPercent, newText, randomIntBetween } from '@crgolden/modules/testing';
-import { SvgMarkup } from '../../e2e/markup-constants';
+import { SVG_MARKUP } from '../../e2e/markup-constants';
 import e2eSettings from '../../e2e/e2e-settings.json';
-import { RouteDataKeys } from '../app/app-paths';
+import { ROUTE_DATA_KEYS } from '../app/app-paths';
 import type { GameSummaryResponse } from '../curator/curator.models';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { CatalogDetailComponent } from './catalog-detail.component';
 
-const LayoutSettings = e2eSettings.layout;
-const XL_VIEWPORT = e2eSettings.viewports.xl;
-
 function newSquareCoverDataUrl(): string {
-  const side = randomIntBetween(LayoutSettings.coverSideMinimumPx, LayoutSettings.coverSideCeilingPx);
-  return `${SvgMarkup.dataUrlPrefix}${encodeURIComponent(
-    `<svg xmlns="${SvgMarkup.namespace}" width="${side}" height="${side}"><rect width="${side}" height="${side}"/></svg>`,
+  const side = randomIntBetween(e2eSettings.layout.coverSideMinimumPx, e2eSettings.layout.coverSideCeilingPx);
+  return `${SVG_MARKUP.dataUrlPrefix}${encodeURIComponent(
+    `<svg xmlns="${SVG_MARKUP.namespace}" width="${side}" height="${side}"><rect width="${side}" height="${side}"/></svg>`,
   )}`;
 }
 
@@ -50,7 +47,7 @@ function required(selector: string): HTMLElement {
 
 describe('The game page in a real browser', () => {
   it('lays the cover beside its metadata above md instead of stacking them', async () => {
-    await page.viewport(XL_VIEWPORT.width, XL_VIEWPORT.height);
+    await page.viewport(e2eSettings.viewports.xl.width, e2eSettings.viewports.xl.height);
     await TestBed.configureTestingModule({
       imports: [CatalogDetailComponent],
       providers: [
@@ -59,7 +56,7 @@ describe('The game page in a real browser', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { data: { [RouteDataKeys.game]: { status: ResolvedStatuses.ok, game: newCoveredGame(), collections: [] } } } },
+          useValue: { snapshot: { data: { [ROUTE_DATA_KEYS.game]: { status: RESOLVED_STATUSES.ok, game: newCoveredGame(), collections: [] } } } },
         },
       ],
     }).compileComponents();
@@ -73,6 +70,6 @@ describe('The game page in a real browser', () => {
     const cover = required('#catalog-detail-cover').getBoundingClientRect();
     const ratings = required('#catalog-detail-ratings').getBoundingClientRect();
     expect(ratings.left, 'the metadata column should sit beside the cover, not under it').toBeGreaterThan(cover.left + cover.width);
-    expect(ratings.top).toBeLessThan(cover.top + cover.width * LayoutSettings.midlineFraction);
+    expect(ratings.top).toBeLessThan(cover.top + cover.width * e2eSettings.layout.midlineFraction);
   });
 });

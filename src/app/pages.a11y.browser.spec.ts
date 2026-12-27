@@ -13,7 +13,7 @@ import type { ResolvedEnrichmentRun } from '../admin/admin-enrichment.resolver';
 import { AuthService, type Session } from '../auth/auth.service';
 import { CatalogComponent } from '../catalog/catalog.component';
 import { CollectionsComponent } from '../collections/collections.component';
-import { CollectionsModes, type ResolvedCollections } from '../collections/collections.resolver';
+import { COLLECTIONS_MODES, type ResolvedCollections } from '../collections/collections.resolver';
 import { ConsolesComponent } from '../consoles/consoles.component';
 import type { ConsolesPageData } from '../consoles/consoles.resolver';
 import type { CatalogGamesResponse } from '../curator/curator.models';
@@ -27,13 +27,15 @@ import { ProfileViewComponent } from '../profile/profile-view.component';
 import type { ResolvedProfile } from '../profile/profile.resolver';
 import { PsnSettingsComponent } from '../psn/psn-settings.component';
 import type { ResolvedPsnStatus } from '../psn/psn-status.resolver';
-import { ADMIN_CLAIM_VALUE, BFF_USER_RELATIVE_PATH, ClaimTypes } from '../shared/bff-contract';
-import { ResolvedStatuses } from '../shared/resolved-status';
+import { ADMIN_CLAIM_VALUE, BFF_USER_RELATIVE_PATH, CLAIM_TYPES } from '../shared/bff-contract';
+import { RESOLVED_STATUSES } from '../shared/resolved-status';
 import { resolveTestComponentResources } from '../test-setup-resources.browser';
 import { AppComponent } from './app.component';
-import { AppPaths, AppUrls, RouteDataKeys } from './app-paths';
+import { APP_PATHS, APP_URLS, ROUTE_DATA_KEYS } from './app-paths';
 
-const DESKTOP = e2eSettings.viewports.desktop;
+const NO_TITLES = 0;
+
+const NO_FOLLOWERS = 0;
 
 interface PageUnderScan {
   path: string;
@@ -44,60 +46,60 @@ interface PageUnderScan {
 
 const OWN_SUB = newId();
 
-const MEMBER: Session = [{ type: ClaimTypes.sub, value: OWN_SUB }];
-const ADMIN: Session = [...MEMBER, { type: ClaimTypes.admin, value: ADMIN_CLAIM_VALUE }];
+const MEMBER: Session = [{ type: CLAIM_TYPES.sub, value: OWN_SUB }];
+const ADMIN: Session = [...MEMBER, { type: CLAIM_TYPES.admin, value: ADMIN_CLAIM_VALUE }];
 
 const HOME: PageUnderScan = {
-  path: AppPaths.home,
-  url: AppUrls.home,
+  path: APP_PATHS.home,
+  url: APP_URLS.home,
   component: HomeComponent,
-  data: { [RouteDataKeys.summary]: { libraryTotal: 0, collectionCount: 0, collectionEntries: 0, linked: false } satisfies HomeSummary },
+  data: { [ROUTE_DATA_KEYS.summary]: { libraryTotal: NO_TITLES, collectionCount: NO_TITLES, collectionEntries: NO_TITLES, linked: false } satisfies HomeSummary },
 };
 const CATALOG: PageUnderScan = {
-  path: AppPaths.catalog,
-  url: AppUrls.catalog,
+  path: APP_PATHS.catalog,
+  url: APP_URLS.catalog,
   component: CatalogComponent,
-  data: { [RouteDataKeys.catalog]: { games: [], total: 0, excluded_owned: 0 } satisfies CatalogGamesResponse, [RouteDataKeys.genres]: [] },
+  data: { [ROUTE_DATA_KEYS.catalog]: { games: [], total: NO_TITLES, excluded_owned: NO_TITLES } satisfies CatalogGamesResponse, [ROUTE_DATA_KEYS.genres]: [] },
 };
-const FAQ: PageUnderScan = { path: AppPaths.faq, url: AppUrls.faq, component: FaqComponent, data: {} };
-const PRIVACY: PageUnderScan = { path: AppPaths.privacy, url: AppUrls.privacy, component: PrivacyComponent, data: {} };
+const FAQ: PageUnderScan = { path: APP_PATHS.faq, url: APP_URLS.faq, component: FaqComponent, data: {} };
+const PRIVACY: PageUnderScan = { path: APP_PATHS.privacy, url: APP_URLS.privacy, component: PrivacyComponent, data: {} };
 
 const MEMBER_PAGES: PageUnderScan[] = [
   HOME,
   CATALOG,
   {
-    path: AppPaths.library,
-    url: AppUrls.library,
+    path: APP_PATHS.library,
+    url: APP_URLS.library,
     component: LibraryComponent,
     data: {
-      [RouteDataKeys.library]: {
-        status: ResolvedStatuses.ok,
+      [ROUTE_DATA_KEYS.library]: {
+        status: RESOLVED_STATUSES.ok,
         games: [],
-        total: 0,
+        total: NO_TITLES,
         genres: [],
         schedule: null,
         trophyProgress: null,
-        hiddenCount: 0,
+        hiddenCount: NO_TITLES,
         psPlus: null,
       } satisfies ResolvedLibrary,
     },
   },
   {
-    path: AppPaths.collections,
-    url: AppUrls.collections,
+    path: APP_PATHS.collections,
+    url: APP_URLS.collections,
     component: CollectionsComponent,
     data: {
-      [RouteDataKeys.collections]: { mode: CollectionsModes.list, definitions: [], consoles: [] } satisfies ResolvedCollections,
-      [RouteDataKeys.genres]: [],
+      [ROUTE_DATA_KEYS.collections]: { mode: COLLECTIONS_MODES.list, definitions: [], consoles: [] } satisfies ResolvedCollections,
+      [ROUTE_DATA_KEYS.genres]: [],
     },
   },
   {
-    path: AppPaths.profile,
-    url: AppUrls.profile,
+    path: APP_PATHS.profile,
+    url: APP_URLS.profile,
     component: ProfileViewComponent,
     data: {
-      [RouteDataKeys.profile]: {
-        status: ResolvedStatuses.ok,
+      [ROUTE_DATA_KEYS.profile]: {
+        status: RESOLVED_STATUSES.ok,
         viewerPreferences: null,
         profile: {
           sub: OWN_SUB,
@@ -105,15 +107,15 @@ const MEMBER_PAGES: PageUnderScan[] = [
           is_public: false,
           viewer_is_owner: true,
           viewer_is_following: false,
-          follower_count: 0,
-          following_count: 0,
+          follower_count: NO_FOLLOWERS,
+          following_count: NO_FOLLOWERS,
           library_visible: true,
           collections_visible: true,
           trophies: null,
           identity: null,
           created_at: null,
-          library_count: 0,
-          collections_count: 0,
+          library_count: NO_TITLES,
+          collections_count: NO_TITLES,
           trophies_hidden_by_owner_setting: false,
           profile_links: [],
         },
@@ -121,11 +123,11 @@ const MEMBER_PAGES: PageUnderScan[] = [
     },
   },
   {
-    path: AppPaths.account,
-    url: AppUrls.account,
+    path: APP_PATHS.account,
+    url: APP_URLS.account,
     component: PsnSettingsComponent,
     data: {
-      [RouteDataKeys.status]: {
+      [ROUTE_DATA_KEYS.status]: {
         status: { sub: OWN_SUB, email: null, linked: false, psn: null },
         enrichmentKeys: {
           rawg_configured: false,
@@ -147,22 +149,22 @@ const MEMBER_PAGES: PageUnderScan[] = [
     },
   },
   {
-    path: AppPaths.consoles,
-    url: AppUrls.consoles,
+    path: APP_PATHS.consoles,
+    url: APP_URLS.consoles,
     component: ConsolesComponent,
-    data: { [RouteDataKeys.consoles]: { consoles: [], devices: [] } satisfies ConsolesPageData, [RouteDataKeys.genres]: [] },
+    data: { [ROUTE_DATA_KEYS.consoles]: { consoles: [], devices: [] } satisfies ConsolesPageData, [ROUTE_DATA_KEYS.genres]: [] },
   },
 ];
 
 const ADMIN_PAGE: PageUnderScan = {
-  path: AppPaths.adminEnrichment,
-  url: AppUrls.adminEnrichment,
+  path: APP_PATHS.adminEnrichment,
+  url: APP_URLS.adminEnrichment,
   component: AdminEnrichmentComponent,
-  data: { [RouteDataKeys.latestRun]: { status: ResolvedStatuses.none } satisfies ResolvedEnrichmentRun },
+  data: { [ROUTE_DATA_KEYS.latestRun]: { status: RESOLVED_STATUSES.none } satisfies ResolvedEnrichmentRun },
 };
 
 async function renderPage(pageUnderScan: PageUnderScan, session: Session | null): Promise<void> {
-  await page.viewport(DESKTOP.width, DESKTOP.height);
+  await page.viewport(e2eSettings.viewports.desktop.width, e2eSettings.viewports.desktop.height);
   await TestBed.configureTestingModule({
     imports: [AppComponent],
     providers: [
