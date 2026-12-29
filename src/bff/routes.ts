@@ -26,6 +26,7 @@ import { LOCAL_HOST } from '../shared/local-host';
 import { MILLISECONDS_PER_SECOND } from '../shared/time-units';
 import { FORWARDED_HEADERS } from './http-headers';
 import { SESSION_DESTROY_FAILED, SESSION_SAVE_FAILED, sessionError } from './session-errors';
+import { regenerateSession } from './regenerate-session';
 
 export interface BffRouterDependencies {
   getOidcConfig: () => Promise<Configuration>;
@@ -228,6 +229,9 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
         }
       }
 
+      const returnTo = safeReturnTo(req.session.returnTo);
+      await regenerateSession(req);
+
       req.session.accessToken = tokens.access_token;
       req.session.refreshToken = tokens.refresh_token;
       req.session.idToken = tokens.id_token;
@@ -236,12 +240,6 @@ export function buildBffRouter({ getOidcConfig, logger }: BffRouterDependencies)
           ? Date.now() + tokens.expires_in * MILLISECONDS_PER_SECOND
           : undefined;
       req.session.claims = claims;
-
-      const returnTo = safeReturnTo(req.session.returnTo);
-
-      delete req.session.pkceCodeVerifier;
-      delete req.session.oauthState;
-      delete req.session.returnTo;
       await saveSession(req);
 
       res.redirect(returnTo);

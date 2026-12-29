@@ -82,6 +82,7 @@ interface Session {
   claims?: { type: string; value: string }[];
   save: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
+  regenerate?: ReturnType<typeof vi.fn>;
 }
 
 function makeSession(overrides: Partial<Session> = {}): Session {
@@ -99,14 +100,20 @@ function makeReq(overrides: {
   originalUrl?: string;
   sessionID?: string;
 } = {}): Request {
-  return {
+  const req = {
     headers: { host: newHostname(), ...(overrides.headers ?? {}) },
     protocol: URL_SCHEMES.https,
     session: makeSession(overrides.session),
     sessionID: overrides.sessionID ?? newId(),
     query: overrides.query ?? {},
     originalUrl: overrides.originalUrl ?? `${BFF_PATHS.callback}?code=${newText()}&state=${OAUTH_STATE}`,
-  } as unknown as Request;
+  };
+  req.session.regenerate = vi.fn((cb: (err: unknown) => void) => {
+    req.session = makeSession();
+    req.sessionID = newId();
+    cb(null);
+  });
+  return req as unknown as Request;
 }
 
 function makeRes() {
@@ -269,6 +276,29 @@ describe(BFF_PATHS.callback, () => {
     expect(session.oauthState).toBeUndefined();
     expect(session.save).toHaveBeenCalledOnce();
     expect(res.redirect).toHaveBeenCalledWith(APP_URLS.home);
+  });
+
+  it('signs in under a new session id, so a cookie planted before sign-in is worth nothing', async () => {
+    vi.mocked(authorizationCodeGrant).mockResolvedValueOnce({
+      access_token: ACCESS_TOKEN,
+      refresh_token: REFRESH_TOKEN,
+      id_token: ID_TOKEN,
+      expires_in: TOKEN_LIFETIME_SECONDS,
+      claims: () => ({ sub: USER_SUB }),
+    } as never);
+    vi.mocked(fetchUserInfo).mockResolvedValueOnce(userInfoOf({ sub: USER_SUB }));
+    const plantedSessionId = newId();
+    const req = makeReq({
+      sessionID: plantedSessionId,
+      session: { pkceCodeVerifier: PKCE_VERIFIER, oauthState: OAUTH_STATE },
+    });
+    const plantedSession = req.session as unknown as Session;
+
+    await handler()(req, makeRes() as unknown as Response);
+
+    expect(req.sessionID).not.toBe(plantedSessionId);
+    expect(plantedSession.accessToken).toBeUndefined();
+    expect((req.session as unknown as Session).accessToken).toBe(ACCESS_TOKEN);
   });
 
   it('redirects to the stored returnTo path and clears it from the session', async () => {

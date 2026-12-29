@@ -45,13 +45,14 @@ flowchart LR
 ## The server
 
 Middleware runs in this order: `trust proxy` → `/health` → span naming → `Server-Timing` → request
-logging → session → `/bff` → `/curator/api` → `/sitemap.xml` and `/robots.txt` → static files → the
+logging → session → caller naming → `/bff` → `/curator/api` → `/sitemap.xml` and `/robots.txt` → static files → the
 Angular catch-all. `/health` answers `Healthy` above the logger and is untraced.
 
 - **Session.** The cookie is `librarian.sid`. Sessions live in Redis unless `SessionStore=memory`.
   `sameSite` is `lax`, not `strict`: the OIDC callback is a top-level GET arriving by redirect from the
   provider's origin, and a strict cookie would be withheld there, so the PKCE verifier and state would
-  never reach `/bff/callback`. Lax still withholds the cookie from cross-site subrequests.
+  never reach `/bff/callback`. Lax still withholds the cookie from cross-site subrequests. Signing in
+  always starts a new session id, so a cookie planted beforehand is worth nothing.
 - **Sign-in.** The BFF requests the scopes `offline_access openid profile email curator`. `/bff/callback`
   copies an allowlisted set of access-token claims (such as `curator.admin`) into the session, so the
   browser learns admin status with no extra request. `GET /bff/user` answers a visitor with no session
@@ -62,7 +63,8 @@ Angular catch-all. `/health` answers `Healthy` above the logger and is untraced.
   cookie never leaves the BFF. Every mutating call must carry `X-CSRF: 1`.
 - **Sitemap.** `/sitemap.xml` pages Curator's anonymous catalog and is cached a day per origin.
 - **Telemetry.** `Server-Timing` exposes the trace parent to the browser; there is no browser-side
-  OpenTelemetry.
+  OpenTelemetry. Each signed-in request's span names the user and a SHA-256 hash of the session id, so one session
+  used from two places can be followed without the trace holding anything that signs in.
 
 ## Rendering
 

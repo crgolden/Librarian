@@ -24,6 +24,7 @@ import { robotsHandler, createSitemapHandler } from './bff/sitemap';
 import { ROBOTS_PATH, SITEMAP_PATH } from './bff/sitemap-contract';
 import { logger, requestLogger } from './telemetry/logging';
 import { HEALTH_PATH, HEALTHY_BODY } from './shared/health';
+import { nameCaller } from './telemetry/caller-trace';
 import { exposeTraceParentToBrowser } from './telemetry/server-timing';
 import { nameSpansByRoute } from './telemetry/span-route-name';
 import { ENVIRONMENT } from './environments/environment';
@@ -71,6 +72,8 @@ async function createApp(): Promise<Express> {
     isProduction: isProductionEnvironment(),
     logger,
   });
+
+  app.use(nameCaller);
 
   app.use(BFF_PREFIX, buildBffRouter({ getOidcConfig, logger }));
 
